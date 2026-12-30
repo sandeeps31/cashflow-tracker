@@ -1,0 +1,154 @@
+<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cashflow Tracker</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14231f;--line:#d5ddda;--up:#08704a;--down:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101816;--card:#18231f;--ink:#e5eeea;--line:#2d3b36;--up:#5ed3a2;--down:#ff8a80}}
+body{margin:0 auto;max-width:1100px;padding:20px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+h1{font-size:2.6rem;margin:0}.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);margin:16px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:220px}.up{color:var(--up)}.down{color:var(--down)}small{display:block;opacity:.7}
+input,select,button{font:inherit;padding:7px;margin:4px 4px 4px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:16px}nav button{border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}nav button[aria-pressed=true]{border-bottom-color:var(--up);font-weight:700}
+#log th,#log td{text-align:right;min-width:0}#log :is(th,td):nth-child(-n+3){text-align:left}
+tr.group th{text-align:left;font-size:1.1rem;padding-top:20px}tr.sum td{font-weight:700}tfoot td{font-weight:700;font-size:1.1rem;border-top:2px solid var(--ink)}
+</style>
+<h2>Cashflow Tracker: Stocks</h2>
+<form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
+<main id="app" hidden>
+<button type="button" id="signout">Sign out</button>
+<p>Total market value (AUD)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p>
+<nav><button type="button" id="tabH" aria-pressed="true">Holdings</button><button type="button" id="tabT" aria-pressed="false">Trade log</button></nav>
+<section id="holdings">
+<div class="wrap"><table><thead><tr><th>Holding<th>Units<th>Price<th>Today<th>Value<th>Cost<th>Gain<th>Gain %</tr></thead><tbody id="rows"></tbody><tfoot id="grand"></tfoot></table></div>
+</section>
+<section id="log" hidden>
+<p><select id="fSymbol" aria-label="Symbol"></select><select id="fAccount" aria-label="Account"></select><select id="fType" aria-label="Type"></select> <span id="count"></span></p>
+<div class="wrap"><table><thead><tr><th>Date<th>Type<th>Symbol<th>Units<th>Price<th>Amount<th>Fees<th>Account<th></tr></thead><tbody id="trades"></tbody></table></div>
+</section>
+<h2>Add a trade</h2>
+<form id="add"><input name="date" type="date" required><select name="type"><option>Buy<option>Sell<option>Dividend</select>
+<input name="symbol" placeholder="Symbol, e.g. VAS" required><input name="qty" type="number" step="any" placeholder="Units" required>
+<input name="price" type="number" step="any" placeholder="Price per unit" required><input name="fees" type="number" step="any" value="0" aria-label="Fees">
+<input name="account" placeholder="Account"><button>Save trade</button></form>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// Project settings. The publishable key is safe to publish: row level security protects the data.
+const SUPABASE_URL = 'https://xtgtcfgngczwuryfnphz.supabase.co', SUPABASE_KEY = 'sb_publishable_or5ef7_rtB2xbabQA7Y4QA_Rc1Oxu5P';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const aud = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD' });
+const signed = (n, t) => `<span class="${n < 0 ? 'down' : 'up'}">${t ?? aud(n)}</span>`;
+async function fetchTrades() {
+  const { data, error } = await db.from('trades').select('*').order('date').order('id');
+  if (error) throw new Error(error.message);
+  return data.map(t => ({ ...t, qty: +t.qty, price: +t.price, fees: +t.fees }));
+}
+async function portfolio() {
+  const all = await fetchTrades();
+  const { data, error } = await db.functions.invoke('prices', { body: { symbols: [...new Set(all.map(t => t.symbol))] } });
+  if (error) throw new Error(error.message);
+  const quotes = Object.fromEntries(data.quotes.map(q => [q.symbol, q]));
+  const rateOn = d => (data.history.filter(x => x[0] <= d).pop() || data.history[0])[1];
+  const holdings = [...new Set(all.map(t => t.symbol + '|' + t.account))].map(key => {
+    const [symbol, account] = key.split('|'), p = quotes[symbol], inr = p.ccy === 'INR';
+    let units = 0, cost = 0, dividends = 0;
+    for (const t of all.filter(t => t.symbol === symbol && t.account === account)) {
+      const k = inr ? rateOn(t.date) : 1;
+      if (t.type === 'Buy') { units += t.qty; cost += (t.qty * t.price + t.fees) * k; }
+      else if (t.type === 'Sell') {
+        const n = Math.min(t.qty, units);
+        cost -= units ? cost * n / units : 0; units -= n;
+      } else dividends += t.qty * t.price * k;
+    }
+    if (units < 1e-6) { units = 0; cost = 0; }
+    const h = { ...p, account, units, cost, dividends };
+    if (!p.error) { const k = inr ? data.rate : 1; h.value = units * p.price * k; h.day = units * (p.price - p.prev) * k; }
+    return h;
+  });
+  return { holdings, updated: new Date() };
+}
+async function load() {
+  try {
+    const d = await portfolio();
+    const held = d.holdings.filter(h => h.units).sort((a, b) => (b.value || 0) - (a.value || 0));
+    const ok = held.filter(h => !h.error), sum = k => ok.reduce((s, h) => s + h[k], 0);
+    const value = sum('value'), cost = sum('cost'), missing = held.length - ok.length;
+    $('total').textContent = aud(value);
+    $('summary').innerHTML = `Gain ${signed(value - cost)} · Today ${signed(sum('day'))} · Dividends ${aud(d.holdings.reduce((s, h) => s + h.dividends, 0))}`;
+    $('status').textContent = `Updated ${new Date(d.updated).toLocaleTimeString('en-AU')}` + (missing ? `. ${missing} holding(s) have no price and are left out of the totals.` : '');
+    const row = h => {
+      const first = `<tr><td>${esc(h.name)}<small>${esc(h.symbol)} ${esc(h.error || h.warn || '')}</small><td>${h.units.toFixed(3)}`;
+      if (h.error) return first + `<td>–<td>–<td>–<td>${aud(h.cost)}<td>–<td>–`;
+      const g = h.value - h.cost;
+      return first + `<td>${h.ccy === 'INR' ? '₹' : '$'}${h.price.toFixed(2)}<small>${esc(h.asAt)}</small><td>${signed(h.day)}<td>${aud(h.value)}<td>${aud(h.cost)}<td>${signed(g)}<td>${signed(g, (g / h.cost * 100).toFixed(1) + '%')}`;
+    };
+    // Totals leave out holdings with no price, so value, cost and gain stay comparable.
+    const totals = (label, list) => {
+      const priced = list.filter(h => !h.error), add = k => priced.reduce((s, h) => s + h[k], 0);
+      const v = add('value'), c = add('cost');
+      return `<tr class="sum"><td>${esc(label)}<td><td><td>${signed(add('day'))}<td>${aud(v)}<td>${aud(c)}<td>${signed(v - c)}<td>${c ? signed(v - c, ((v - c) / c * 100).toFixed(1) + '%') : '–'}`;
+    };
+    const groups = {};
+    for (const h of held) (groups[h.account || 'No account'] ||= []).push(h);
+    $('rows').innerHTML = Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([name, list]) =>
+      `<tr class="group"><th colspan="8">${esc(name)}</tr>` + list.map(row).join('') + totals(name + ' total', list)).join('');
+    $('grand').innerHTML = totals('Total market value', held);
+  } catch (e) { $('status').textContent = 'Could not update prices: ' + e.message + '. Retrying in 60 seconds.'; }
+}
+let trades = [];
+const filters = { fSymbol: ['symbol', 'All symbols'], fAccount: ['account', 'All accounts'], fType: ['type', 'All types'] };
+const num = (n, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: 4 });
+function showTrades() {
+  const list = trades.filter(t => Object.entries(filters).every(([id, [k]]) => !$(id).value || t[k] === $(id).value));
+  $('count').textContent = `${list.length} of ${trades.length} trades`;
+  $('trades').innerHTML = list.map(t => {
+    const c = /^[A-Z]{2,5}$/.test(t.symbol) ? '$' : '₹';
+    return `<tr><td>${t.date.split('-').reverse().join('/')}<td>${esc(t.type)}<td>${esc(t.symbol)}<td>${num(t.qty, 3)}<td>${c}${num(t.price)}<td>${c}${num(t.qty * t.price)}<td>${c}${num(t.fees)}<td>${esc(t.account)}<td><button type="button" data-id="${t.id}">Delete</button>`;
+  }).join('');
+}
+async function loadTrades() {
+  try {
+    trades = (await fetchTrades()).reverse();
+    for (const [id, [k, all]] of Object.entries(filters)) {
+      const picked = $(id).value;
+      $(id).innerHTML = `<option value="">${all}</option>` + [...new Set(trades.map(t => t[k]))].sort().map(v => `<option>${esc(v)}</option>`).join('');
+      $(id).value = picked;
+      $(id).onchange = showTrades;
+    }
+    showTrades();
+  } catch (e) { $('count').textContent = 'Could not load trades. Refresh the page to try again.'; }
+}
+function tab(log) {
+  $('log').hidden = !log; $('holdings').hidden = log;
+  $('tabT').setAttribute('aria-pressed', log); $('tabH').setAttribute('aria-pressed', !log);
+}
+$('tabH').onclick = () => tab(false); $('tabT').onclick = () => tab(true);
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const t = Object.fromEntries(new FormData(e.target)); t.symbol = t.symbol.trim().toUpperCase();
+  const { error } = await db.from('trades').insert(t);
+  if (error) return alert('Trade not saved: ' + error.message);
+  e.target.reset(); loadTrades(); load();
+};
+$('trades').onclick = async e => {
+  const id = e.target.dataset.id;
+  if (!id || !confirm('Delete this trade?')) return;
+  const { error } = await db.from('trades').delete().eq('id', id);
+  if (error) return alert('Trade not deleted: ' + error.message);
+  loadTrades(); load();
+};
+let timer;
+function show(session) {
+  $('login').hidden = !!session; $('app').hidden = !session;
+  if (session && !timer) { loadTrades(); load(); timer = setInterval(load, 60000); }
+}
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target)));
+  $('loginError').textContent = error ? error.message : '';
+  if (!error) show(data.session);
+};
+$('signout').onclick = async () => { await db.auth.signOut(); location.reload(); };
+db.auth.getSession().then(({ data }) => show(data.session));
+</script></html>
