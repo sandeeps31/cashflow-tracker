@@ -8,7 +8,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,t
 th:first-child,td:first-child{text-align:left}#holdings td:first-child{white-space:normal;min-width:220px}.up{color:var(--up)}.down{color:var(--down)}small{display:block;opacity:.7}
 input,select,button{font:inherit;padding:7px;margin:4px 4px 4px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
 input[type=number].short{width:6em}
-nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-top:16px}nav button{border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}nav button[aria-pressed=true]{border-bottom-color:var(--up);font-weight:700}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}header h2{margin:0}header button{margin:0;flex:none;cursor:pointer}nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin:12px 0 16px}nav button{border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}nav button[aria-pressed=true]{border-bottom-color:var(--up);font-weight:700}
 tr.group th{text-align:left;font-size:1.1rem;padding-top:20px}tr.sum td,tfoot td{font-weight:700}tfoot td{border-top:2px solid var(--ink)}
 .cards,.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:12px 0}.grid{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);padding:12px}.card b{display:block;font-size:1.35rem}.card h3{margin:0 0 8px}
@@ -22,13 +22,12 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
 .spark{width:110px;vertical-align:middle}.num{width:7em}
 </style>
-<h2>Cashflow Tracker: Stocks</h2>
+<header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
 <main id="app" hidden>
-<button type="button" id="signout">Sign out</button>
+<nav id="tabs"></nav>
 <p><label>Show amounts in <select id="currency"><option value="INR">Rupees (INR)</option><option value="AUD">Australian dollars (AUD)</option></select></label> <label>Account <select id="viewAccount"><option value="">All accounts</option></select></label></p>
 <p>Total market value (<span id="curName">INR</span>)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p>
-<nav id="tabs"></nav>
 <section id="dashboard"></section>
 <section id="holdings" hidden>
 <div class="wrap"><table><thead><tr><th>Holding<th>Units<th>Price<th>Last change<th>Value<th>Cost<th>Gain<th>Gain %</tr></thead><tbody id="rows"></tbody><tfoot id="grand"></tfoot></table></div>
@@ -697,7 +696,7 @@ $('performance').onchange = e => {
 };
 let timer;
 function show(session) {
-  $('login').hidden = !!session; $('app').hidden = !session;
+  $('login').hidden = !!session; $('app').hidden = !session; $('signout').hidden = !session;
   if (session && !timer) { myFunds = session.user?.user_metadata?.funds || []; showMyFunds(); load(); timer = setInterval(load, 60000); }
 }
 $('login').onsubmit = async e => {
