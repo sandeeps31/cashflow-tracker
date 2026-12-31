@@ -1,34 +1,51 @@
 <!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cashflow Tracker</title>
 <style>
-:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14231f;--line:#d5ddda;--up:#08704a;--down:#b3261e}
-@media(prefers-color-scheme:dark){:root{--bg:#101816;--card:#18231f;--ink:#e5eeea;--line:#2d3b36;--up:#5ed3a2;--down:#ff8a80}}
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14231f;--line:#d5ddda;--up:#08704a;--down:#b3261e;--bar:#2a78d6;--s1:#2a78d6;--s2:#d9611e;--s3:#7a52c7}
+@media(prefers-color-scheme:dark){:root{--bg:#101816;--card:#18231f;--ink:#e5eeea;--line:#2d3b36;--up:#5ed3a2;--down:#ff8a80;--bar:#3987e5;--s1:#3987e5;--s2:#d95926;--s3:#9085e9}}
 body{margin:0 auto;max-width:1100px;padding:20px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
-h1{font-size:2.6rem;margin:0}.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);margin:16px 0}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left;white-space:normal;min-width:220px}.up{color:var(--up)}.down{color:var(--down)}small{display:block;opacity:.7}
+h1{font-size:2.6rem;margin:0}h3{margin:20px 0 0}.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);margin:12px 0}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}#holdings td:first-child{white-space:normal;min-width:220px}.up{color:var(--up)}.down{color:var(--down)}small{display:block;opacity:.7}
 input,select,button{font:inherit;padding:7px;margin:4px 4px 4px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
-nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:16px}nav button{border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}nav button[aria-pressed=true]{border-bottom-color:var(--up);font-weight:700}
-#log th,#log td{text-align:right;min-width:0}#log :is(th,td):nth-child(-n+3){text-align:left}
-tr.group th{text-align:left;font-size:1.1rem;padding-top:20px}tr.sum td{font-weight:700}tfoot td{font-weight:700;font-size:1.1rem;border-top:2px solid var(--ink)}
+input[type=number].short{width:6em}
+nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-top:16px}nav button{border:0;border-bottom:3px solid transparent;background:none;cursor:pointer}nav button[aria-pressed=true]{border-bottom-color:var(--up);font-weight:700}
+tr.group th{text-align:left;font-size:1.1rem;padding-top:20px}tr.sum td,tfoot td{font-weight:700}tfoot td{border-top:2px solid var(--ink)}
+.cards,.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:12px 0}.grid{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);padding:12px}.card b{display:block;font-size:1.35rem}.card h3{margin:0 0 8px}
+.bar{margin:8px 0}.bar div{display:flex;justify-content:space-between;gap:8px}.bar i{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--bar)}
+svg{width:100%;height:auto}svg text{fill:var(--ink);font-size:12px}
+#add{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}#add>*{margin:0;min-width:0}#add input.short{width:4.5em}#add #symbol{flex:1 1 120px}#add #account,#add #newAccount{width:8em}#add [hidden]{display:none}#fund{max-width:100%}
+a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4px 0;vertical-align:middle}#fSymbol summary{padding:7px 12px;background:var(--card);border:1px solid var(--line);cursor:pointer}
+#fSymbol>div{position:absolute;z-index:2;left:0;width:min(30em,85vw);max-height:22em;overflow:auto;padding:8px;background:var(--card);border:1px solid var(--line)}#symbolTicks label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
+th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
+.key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 </style>
 <h2>Cashflow Tracker: Stocks</h2>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
 <main id="app" hidden>
 <button type="button" id="signout">Sign out</button>
 <p>Total market value (AUD)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p>
-<nav><button type="button" id="tabH" aria-pressed="true">Holdings</button><button type="button" id="tabT" aria-pressed="false">Trade log</button></nav>
-<section id="holdings">
+<nav id="tabs"></nav>
+<section id="dashboard"></section>
+<section id="holdings" hidden>
 <div class="wrap"><table><thead><tr><th>Holding<th>Units<th>Price<th>Today<th>Value<th>Cost<th>Gain<th>Gain %</tr></thead><tbody id="rows"></tbody><tfoot id="grand"></tfoot></table></div>
 </section>
 <section id="log" hidden>
-<p><select id="fSymbol" aria-label="Symbol"></select><select id="fAccount" aria-label="Account"></select><select id="fType" aria-label="Type"></select> <span id="count"></span></p>
-<div class="wrap"><table><thead><tr><th>Date<th>Type<th>Symbol<th>Units<th>Price<th>Amount<th>Fees<th>Account<th></tr></thead><tbody id="trades"></tbody></table></div>
+<form id="add"><input name="date" type="date" required aria-label="Date"><select name="type" aria-label="Type"><option>Buy<option>Sell<option>Dividend</select>
+<input name="symbol" id="symbol" placeholder="Symbol or fund name" list="symbols" required aria-label="Symbol"><datalist id="symbols"></datalist><button type="button" id="find">Find fund</button>
+<input name="qty" class="short" type="number" step="any" placeholder="Units" required aria-label="Units">
+<input name="price" class="short" type="number" step="any" placeholder="Price" required aria-label="Price per unit"><input name="fees" class="short" type="number" step="any" placeholder="Fees" aria-label="Fees">
+<select name="account" id="account" aria-label="Account" required></select><input name="newAccount" id="newAccount" placeholder="New account name" aria-label="New account name" hidden><button>Save</button></form>
+<p id="matches" hidden><select id="fund" aria-label="Matching funds"></select> <button type="button" id="addFund" hidden>Add fund</button> <span id="findNote"></span></p>
+<p id="myFunds"></p>
+<p><small>ASX: type the code, such as VAS. Indian fund: type part of its name and click Find fund. Dividend: enter 1 unit and the total as the price.</small></p>
+<p><details id="fSymbol"><summary id="fSymbolLabel">All symbols</summary><div><button type="button" id="clearSymbols">Show all</button><div id="symbolTicks"></div></div></details><select id="fAccount" aria-label="Account"></select><select id="fType" aria-label="Type"></select> <span id="count"></span></p>
+<div class="wrap"><table><thead><tr id="sortRow"></tr></thead><tbody id="trades"></tbody></table></div>
 </section>
-<h2>Add a trade</h2>
-<form id="add"><input name="date" type="date" required><select name="type"><option>Buy<option>Sell<option>Dividend</select>
-<input name="symbol" placeholder="Symbol, e.g. VAS" required><input name="qty" type="number" step="any" placeholder="Units" required>
-<input name="price" type="number" step="any" placeholder="Price per unit" required><input name="fees" type="number" step="any" value="0" aria-label="Fees">
-<input name="account" placeholder="Account"><button>Save trade</button></form>
+<section id="realised" hidden></section>
+<section id="dividends" hidden></section>
+<section id="rebalance" hidden></section>
+<section id="performance" hidden></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -38,110 +55,399 @@ const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const aud = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD' });
+const num = (n, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: 4 });
 const signed = (n, t) => `<span class="${n < 0 ? 'down' : 'up'}">${t ?? aud(n)}</span>`;
+const pct = (n, base) => base > 0 ? signed(n, (n / base * 100).toFixed(1) + '%') : '–';
+// A symbol link shows the full name on hover. ASX codes open Market Index, fund codes open AMFI's NAV list.
+const link = s => `<a href="${/^\d{6}$/.test(s) ? 'https://www.amfiindia.com/net-asset-value/nav-download' : 'https://www.marketindex.com.au/asx/' + encodeURIComponent(s.toLowerCase())}" target="_blank" rel="noopener" title="${esc(view?.quotes[s]?.name || s)}">${esc(s)}</a>`;
+const total = (list, k) => list.reduce((s, x) => s + (x[k] || 0), 0);
+const table = (head, rows, foot = '') => `<div class="wrap"><table><thead><tr>${head.map(h => `<th>${h}`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan="${head.length}">Nothing to show yet</tr>`}</tbody><tfoot>${foot}</tfoot></table></div>`;
+// Per-browser settings (categories, targets, benchmark). Storage can be unavailable, so failures are ignored.
+const saved = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// Categories from the Setup tab of your spreadsheet.
+const CATEGORY = {
+  106235: 'Indian large cap', 118632: 'Indian large cap', 127039: 'Indian mid cap', 127042: 'Indian mid cap',
+  145139: 'Indian small cap', 145137: 'Indian small cap', 100177: 'Indian small cap', 112342: 'Indian debt',
+  VAS: 'Australian ETFs', VGS: 'International ETFs', VDHG: 'Australian & International ETFs',
+};
+const category = s => saved('categories', {})[s] || CATEGORY[s] || 'Uncategorised';
+
+// ---------- Calculations ----------
+// Walks the trades in date order using average cost. All money is AUD at the rate on the trade date.
+function ledger(trades, quotes, rateOn, upTo = '9999') {
+  const hold = {}, sales = [], income = [], flows = [];
+  for (const t of trades) {
+    if (t.date > upTo) continue;
+    const key = t.symbol + '|' + t.account, inr = quotes[t.symbol].ccy === 'INR', k = inr ? rateOn(t.date) : 1;
+    const h = hold[key] ||= { symbol: t.symbol, account: t.account, units: 0, cost: 0, dividends: 0 };
+    const amount = t.qty * t.price * k, fees = t.fees * k;
+    if (t.type === 'Buy') { h.units += t.qty; h.cost += amount + fees; flows.push({ date: t.date, amount: amount + fees }); }
+    else if (t.type === 'Sell') {
+      const n = Math.min(t.qty, h.units), proceeds = (amount - fees) * n / t.qty, cost = h.units ? h.cost * n / h.units : 0;
+      h.units -= n; h.cost -= cost;
+      sales.push({ date: t.date, symbol: t.symbol, account: t.account, units: n, proceeds, cost, gain: proceeds - cost });
+      flows.push({ date: t.date, amount: -proceeds });
+    } else if (t.type === 'Split') h.units *= t.qty;
+    else if (t.type === 'Return of capital') {
+      h.cost -= amount - fees;
+      if (h.cost < 0) { sales.push({ date: t.date, symbol: t.symbol, account: t.account, units: 0, proceeds: -h.cost, cost: 0, gain: -h.cost }); h.cost = 0; }
+      flows.push({ date: t.date, amount: -(amount - fees) });
+    } else {
+      h.dividends += amount - fees;
+      income.push({ date: t.date, symbol: t.symbol, account: t.account, amount: amount - fees });
+      flows.push({ date: t.date, amount: -(amount - fees) });
+    }
+    if (h.units < 1e-6) { h.units = 0; h.cost = 0; }
+  }
+  return { hold: Object.values(hold), sales, income, flows };
+}
+
+// Month-by-month value, money put in and return (modified Dietz), next to two price-only benchmarks.
+function monthly(trades, quotes, rateOn, rate, hist, today) {
+  const usable = trades.filter(t => !quotes[t.symbol].error);
+  if (!usable.length) return [];
+  const thisMonth = today.slice(0, 7), out = [];
+  const at = (series, m) => { const k = Object.keys(series || {}).filter(x => x <= m).sort().pop(); return k ? series[k] : null; };
+  let [y, mo] = usable[0].date.split('-').map(Number), previous = 0, prevMonth = null;
+  for (;;) {
+    const m = `${y}-${String(mo).padStart(2, '0')}`;
+    if (m > thisMonth) break;
+    const current = m === thisMonth, days = current ? +today.slice(8) : new Date(y, mo, 0).getDate();
+    const book = ledger(usable, quotes, rateOn, `${m}-31`);
+    let value = 0, complete = true;
+    for (const h of book.hold.filter(h => h.units)) {
+      const q = quotes[h.symbol], inr = q.ccy === 'INR';
+      const price = current ? q.price : at(hist.months[h.symbol], m);
+      if (price == null) { complete = false; continue; }
+      // Yahoo restates old ASX prices for later splits, so restate the old unit counts to match.
+      const later = current || inr ? 1 : usable.filter(t => t.type === 'Split' && t.symbol === h.symbol && t.account === h.account && t.date > `${m}-31`).reduce((f, t) => f * t.qty, 1);
+      value += h.units * later * price * (inr ? (current ? rate : rateOn(`${m}-31`)) : 1);
+    }
+    const inMonth = book.flows.filter(f => f.date.slice(0, 7) === m);
+    const flow = total(inMonth, 'amount');
+    const weighted = inMonth.reduce((s, f) => s + f.amount * Math.max(0, days - +f.date.slice(8) + 1) / days, 0);
+    const base = (previous || 0) + weighted;
+    const change = s => { const a = at(s, prevMonth || ''), b = at(s, m); return prevMonth && a && b ? b / a - 1 : null; };
+    out.push({ month: m, value: complete ? value : null, invested: total(book.hold, 'cost'), flow,
+      ret: complete && previous !== null && base > 1 ? (value - (previous || 0) - flow) / base : null,
+      sp500: change(hist.sp500), bench: change(hist.bench) });
+    previous = complete ? value : null; prevMonth = m;
+    if (++mo > 12) { mo = 1; y++; }
+  }
+  return out;
+}
+
+function calculate(all, data, hist, today) {
+  const quotes = Object.fromEntries(data.quotes.map(q => [q.symbol, q]));
+  const rateOn = d => (data.history.filter(x => x[0] <= d).pop() || data.history[0])[1];
+  const book = ledger(all, quotes, rateOn);
+  const holdings = book.hold.map(h => {
+    const p = quotes[h.symbol], x = { ...p, ...h };
+    if (!p.error) { const k = p.ccy === 'INR' ? data.rate : 1; x.value = h.units * p.price * k; x.day = h.units * (p.price - p.prev) * k; }
+    return x;
+  });
+  const held = holdings.filter(h => h.units).sort((a, b) => (b.value || 0) - (a.value || 0));
+  return { ...book, holdings, held, priced: held.filter(h => !h.error), quotes, rate: data.rate,
+    months: hist ? monthly(all, quotes, rateOn, data.rate, hist, today) : null };
+}
+
+// ---------- Charts ----------
+function bars(title, list, keyOf) {
+  const groups = {};
+  for (const h of list) groups[keyOf(h)] = (groups[keyOf(h)] || 0) + h.value;
+  const sum = Object.values(groups).reduce((a, b) => a + b, 0), max = Math.max(...Object.values(groups));
+  return `<div class="card"><h3>${title}</h3>` + Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+    `<div class="bar" title="${esc(k)}: ${aud(v)}"><div><span>${esc(k)}</span><span>${aud(v)} · ${(v / sum * 100).toFixed(1)}%</span></div><i style="width:${v / max * 100}%"></i></div>`).join('') + '</div>';
+}
+function lines(labels, series, format) {
+  const values = series.flatMap(s => s.values).filter(v => v != null);
+  if (values.length < 2) return '<p>The chart appears once there are two months of data.</p>';
+  const lo = Math.min(...values), hi = Math.max(...values), pad = (hi - lo) * .05 || 1;
+  const X = i => 90 + i * 890 / Math.max(1, labels.length - 1), Y = v => 270 - (v - lo + pad) / (hi - lo + 2 * pad) * 250;
+  const grid = [lo, (lo + hi) / 2, hi].map(v => `<line x1="90" x2="980" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="84" y="${Y(v) + 4}" text-anchor="end">${format(v)}</text>`).join('');
+  const every = Math.ceil(labels.length / 8);
+  const axis = labels.map((l, i) => i % every ? '' : `<text x="${X(i)}" y="294" text-anchor="middle">${l}</text>`).join('');
+  const paths = series.map((s, n) => {
+    let pen = 'M', d = '';
+    s.values.forEach((v, i) => { if (v == null) pen = 'M'; else { d += `${pen}${X(i)},${Y(v)} `; pen = 'L'; } });
+    const dots = s.values.map((v, i) => v == null ? '' : `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--s${n + 1})"><title>${s.name}, ${labels[i]}: ${format(v)}</title></circle>`).join('');
+    return `<path d="${d}" fill="none" stroke="var(--s${n + 1})" stroke-width="2"/>${dots}`;
+  }).join('');
+  return `<div class="card"><svg viewBox="0 0 1000 300" role="img" aria-label="${series.map(s => s.name).join(', ')} by month">${grid}${axis}${paths}</svg><div>${series.map((s, n) => `<span class="key" style="background:var(--s${n + 1})"></span>${s.name}`).join('')}</div></div>`;
+}
+const monthName = m => new Date(m + '-15').toLocaleDateString('en-AU', { month: 'short', year: '2-digit' });
+const financialYear = d => 'FY' + (+d.slice(0, 4) + (+d.slice(5, 7) >= 7 ? 1 : 0));
+const sumBy = (list, key, value) => list.reduce((o, x) => (o[key(x)] = (o[key(x)] || 0) + x[value], o), {});
+
+// ---------- Tabs ----------
+function showDashboard(d) {
+  const value = total(d.priced, 'value'), cost = total(d.priced, 'cost'), realised = total(d.sales, 'gain'), dividends = total(d.income, 'amount');
+  const card = (label, v) => `<div class="card">${label}<b>${v}</b></div>`;
+  const byCategory = {};
+  for (const h of d.priced) (byCategory[category(h.symbol)] ||= []).push(h);
+  $('dashboard').innerHTML = `<div class="cards">${card('Cost of holdings', aud(cost))}${card('Unrealised gain', signed(value - cost) + ' ' + pct(value - cost, cost))}${card('Realised gain', signed(realised))}${card('Dividends', aud(dividends))}${card('Total gain', signed(value - cost + realised + dividends))}</div>
+    <div class="grid">${bars('By account', d.priced, h => h.account || 'No account')}${bars('By category', d.priced, h => category(h.symbol))}${bars('By currency', d.priced, h => h.ccy)}</div>
+    <h3>Performance by category</h3>` +
+    table(['Category', 'Value', 'Cost', 'Gain', 'Gain %'], Object.entries(byCategory).map(([name, list]) => { const v = total(list, 'value'), c = total(list, 'cost'); return `<tr><td>${esc(name)}<td>${aud(v)}<td>${aud(c)}<td>${signed(v - c)}<td>${pct(v - c, c)}`; })) +
+    '<h3>Portfolio value over time</h3>' + (d.months
+      ? lines(d.months.map(m => monthName(m.month)), [{ name: 'Value', values: d.months.map(m => m.value) }, { name: 'Cost of holdings', values: d.months.map(m => m.invested) }], v => '$' + Math.round(v).toLocaleString('en-AU'))
+      : '<p>Price history is not available yet. Update the prices function in Supabase, then refresh.</p>');
+}
+function showHoldings(d) {
+  const row = h => {
+    const first = `<tr><td>${esc(h.name)}<small>${link(h.symbol)} ${esc(h.error || '')}</small><td>${h.units.toFixed(3)}`;
+    if (h.error) return first + `<td>–<td>–<td>–<td>${aud(h.cost)}<td>–<td>–`;
+    return first + `<td>${h.ccy === 'INR' ? '₹' : '$'}${h.price.toFixed(2)}<small>${esc(h.asAt)}</small><td>${signed(h.day)}<td>${aud(h.value)}<td>${aud(h.cost)}<td>${signed(h.value - h.cost)}<td>${pct(h.value - h.cost, h.cost)}`;
+  };
+  // Totals leave out holdings with no price, so value, cost and gain stay comparable.
+  const totals = (label, list) => {
+    const p = list.filter(h => !h.error), v = total(p, 'value'), c = total(p, 'cost');
+    return `<tr class="sum"><td>${esc(label)}<td><td><td>${signed(total(p, 'day'))}<td>${aud(v)}<td>${aud(c)}<td>${signed(v - c)}<td>${pct(v - c, c)}`;
+  };
+  const groups = {};
+  for (const h of d.held) (groups[h.account || 'No account'] ||= []).push(h);
+  $('rows').innerHTML = Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([name, list]) =>
+    `<tr class="group"><th colspan="8">${esc(name)}</tr>` + list.map(row).join('') + totals(name + ' total', list)).join('');
+  $('grand').innerHTML = totals('Total market value', d.held);
+}
+function showRealised(d) {
+  const years = Object.entries(sumBy(d.sales, s => financialYear(s.date), 'gain')).sort().reverse();
+  $('realised').innerHTML = '<h3>By Australian financial year</h3>' + table(['Year', 'Gain'], years.map(([y, g]) => `<tr><td>${y}<td>${signed(g)}`)) +
+    '<h3>Sales</h3>' + table(['Sold', 'Date', 'Account', 'Units', 'Proceeds', 'Cost', 'Gain'], d.sales.slice().reverse().map(s =>
+      `<tr><td>${link(s.symbol)}<td>${s.date.split('-').reverse().join('/')}<td>${esc(s.account)}<td>${num(s.units, 3)}<td>${aud(s.proceeds)}<td>${aud(s.cost)}<td>${signed(s.gain)}`)) +
+    '<p><small>Uses average cost. Check capital gains for your tax return with your accountant: tax rules on which parcel was sold, and the CGT discount, are not applied.</small></p>';
+}
+function showDividends(d, today) {
+  const yearAgo = (+today.slice(0, 4) - 1) + today.slice(4), recent = d.income.filter(x => x.date > yearAgo);
+  const bySymbol = sumBy(recent, x => x.symbol, 'amount'), all = sumBy(d.income, x => x.symbol, 'amount');
+  const value = total(d.priced, 'value');
+  const rows = Object.entries(all).map(([s, amount]) => {
+    const held = total(d.priced.filter(h => h.symbol === s), 'value');
+    return `<tr><td>${link(s)}<td>${aud(amount)}<td>${aud(bySymbol[s] || 0)}<td>${held ? ((bySymbol[s] || 0) / held * 100).toFixed(2) + '%' : '–'}`;
+  });
+  const group = (title, key) => `<h3>${title}</h3>` + table([title.split(' ').pop(), 'Dividends'], Object.entries(sumBy(d.income, key, 'amount')).sort().map(([k, v]) => `<tr><td>${esc(k)}<td>${aud(v)}`));
+  $('dividends').innerHTML = `<div class="cards"><div class="card">All dividends<b>${aud(total(d.income, 'amount'))}</b></div><div class="card">Last 12 months<b>${aud(total(recent, 'amount'))}</b></div><div class="card">Portfolio yield, last 12 months<b>${value ? (total(recent, 'amount') / value * 100).toFixed(2) + '%' : '–'}</b></div></div>` +
+    '<h3>By holding</h3>' + table(['Holding', 'All time', 'Last 12 months', 'Yield on current value'], rows) +
+    group('By financial year', x => financialYear(x.date)) + group('By account', x => x.account || 'No account') + group('By category', x => category(x.symbol));
+}
+function showRebalance(d) {
+  // Do not redraw while you are typing in one of these boxes.
+  if ($('rebalance').contains?.(document.activeElement)) return;
+  const targets = saved('targets', {}), extra = saved('newMoney', 0), value = total(d.priced, 'value'), after = value + extra;
+  const names = [...new Set([...d.priced.map(h => category(h.symbol)), ...Object.keys(targets)])].sort();
+  const rows = names.map(name => {
+    const list = d.priced.filter(h => category(h.symbol) === name), v = total(list, 'value'), target = targets[name] || 0;
+    const move = after * target / 100 - v, top = list[0];
+    const unitValue = top ? top.value / top.units : 0;
+    return `<tr><td>${esc(name)}<td>${aud(v)}<td>${value ? (v / value * 100).toFixed(1) : 0}%<td><input class="short" type="number" min="0" max="100" step="any" data-target="${esc(name)}" value="${target}" aria-label="Target % for ${esc(name)}">%<td>${signed(move, (move < 0 ? 'Sell ' : 'Buy ') + aud(Math.abs(move)))}<td>${unitValue ? Math.round(Math.abs(move) / unitValue).toLocaleString('en-AU') + ' × ' + link(top.symbol) : '–'}`;
+  });
+  const sum = Object.values(targets).reduce((a, b) => a + b, 0), ready = Math.abs(sum - 100) < .01;
+  const options = [...new Set(Object.values(CATEGORY).concat(Object.values(saved('categories', {})), 'Uncategorised'))];
+  $('rebalance').innerHTML = `<p>New money to invest (AUD) <input type="number" min="0" step="any" id="newMoney" value="${extra}"></p>` +
+    table(['Category', 'Value', 'Now', 'Target', 'To reach target', 'Roughly, in units of'], ready ? rows : rows.map(r => r.replace(/<td><span.*$/, '<td>–<td>–'))) +
+    `<p>${ready ? 'Targets add to 100%.' : `Targets add to ${num(sum, 0)}%. Make them 100% to see what to buy or sell.`} Targets and categories are saved in this browser only.</p>
+    <h3>Categories</h3>` + table(['Symbol', 'Category'], [...new Set(d.held.map(h => h.symbol))].map(s =>
+      `<tr><td>${link(s)}<td><input list="categoryList" data-category="${esc(s)}" value="${esc(category(s))}" aria-label="Category for ${esc(s)}">`)) +
+    `<datalist id="categoryList">${options.map(o => `<option>${esc(o)}</option>`).join('')}</datalist>`;
+}
+function showPerformance(d) {
+  const bench = saved('benchmark', 'VAS');
+  const picker = `<p>Your benchmark (ASX code) <input id="benchmark" value="${esc(bench)}" size="8"></p>`;
+  if ($('performance').contains?.(document.activeElement)) return;
+  if (!d.months) return $('performance').innerHTML = picker + '<p>Price history is not available yet. Update the prices function in Supabase, then refresh.</p>';
+  // All three lines start at 100 at the end of the first month.
+  const index = key => { let x = 100; return d.months.map((m, i) => { if (!i) return 100; if (m[key] == null) return x = null; return x == null ? null : (x *= 1 + m[key]); }); };
+  const p = v => v == null ? '–' : signed(v, (v * 100).toFixed(1) + '%');
+  $('performance').innerHTML = picker + lines(d.months.map(m => monthName(m.month)), [{ name: 'Your portfolio', values: index('ret') }, { name: 'S&P 500', values: index('sp500') }, { name: esc(bench), values: index('bench') }], v => v.toFixed(0)) +
+    table(['Month', 'End value', 'Money in or out', 'Your return', 'S&P 500', esc(bench)], d.months.slice().reverse().map(m =>
+      `<tr><td>${monthName(m.month)}<td>${m.value == null ? '–' : aud(m.value)}<td>${aud(m.flow)}<td>${p(m.ret)}<td>${p(m.sp500)}<td>${p(m.bench)}`)) +
+    '<p><small>Your return is money-weighted (modified Dietz) and includes dividends. The S&P 500 is its price change in US dollars, and your benchmark is its price change; neither includes dividends.</small></p>';
+}
+
+// ---------- Loading ----------
+let trades = [], data = null, view = null, history_ = null, historyKey = '';
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 async function fetchTrades() {
   const { data, error } = await db.from('trades').select('*').order('date').order('id');
   if (error) throw new Error(error.message);
   return data.map(t => ({ ...t, qty: +t.qty, price: +t.price, fees: +t.fees }));
 }
-async function portfolio() {
-  const all = await fetchTrades();
-  const { data, error } = await db.functions.invoke('prices', { body: { symbols: [...new Set(all.map(t => t.symbol))] } });
-  if (error) throw new Error(error.message);
-  const quotes = Object.fromEntries(data.quotes.map(q => [q.symbol, q]));
-  const rateOn = d => (data.history.filter(x => x[0] <= d).pop() || data.history[0])[1];
-  const holdings = [...new Set(all.map(t => t.symbol + '|' + t.account))].map(key => {
-    const [symbol, account] = key.split('|'), p = quotes[symbol], inr = p.ccy === 'INR';
-    let units = 0, cost = 0, dividends = 0;
-    for (const t of all.filter(t => t.symbol === symbol && t.account === account)) {
-      const k = inr ? rateOn(t.date) : 1;
-      if (t.type === 'Buy') { units += t.qty; cost += (t.qty * t.price + t.fees) * k; }
-      else if (t.type === 'Sell') {
-        const n = Math.min(t.qty, units);
-        cost -= units ? cost * n / units : 0; units -= n;
-      } else dividends += t.qty * t.price * k;
-    }
-    if (units < 1e-6) { units = 0; cost = 0; }
-    const h = { ...p, account, units, cost, dividends };
-    if (!p.error) { const k = inr ? data.rate : 1; h.value = units * p.price * k; h.day = units * (p.price - p.prev) * k; }
-    return h;
-  });
-  return { holdings, updated: new Date() };
+function render() {
+  view = calculate(trades, data, history_, today());
+  const value = total(view.priced, 'value'), cost = total(view.priced, 'cost'), missing = view.held.length - view.priced.length;
+  $('total').textContent = aud(value);
+  $('summary').innerHTML = `Gain ${signed(value - cost)} · Today ${signed(total(view.priced, 'day'))} · Dividends ${aud(total(view.income, 'amount'))}`;
+  $('status').textContent = `Updated ${new Date().toLocaleTimeString('en-AU')}` + (missing ? `. ${missing} holding(s) have no price and are left out of the totals.` : '');
+  for (const show of [showDashboard, showHoldings, showRealised, showRebalance, showPerformance]) show(view);
+  showDividends(view, today());
+  fillLists();
+  showTrades();
 }
+let latest = 0;
 async function load() {
+  const run = ++latest;
   try {
-    const d = await portfolio();
-    const held = d.holdings.filter(h => h.units).sort((a, b) => (b.value || 0) - (a.value || 0));
-    const ok = held.filter(h => !h.error), sum = k => ok.reduce((s, h) => s + h[k], 0);
-    const value = sum('value'), cost = sum('cost'), missing = held.length - ok.length;
-    $('total').textContent = aud(value);
-    $('summary').innerHTML = `Gain ${signed(value - cost)} · Today ${signed(sum('day'))} · Dividends ${aud(d.holdings.reduce((s, h) => s + h.dividends, 0))}`;
-    $('status').textContent = `Updated ${new Date(d.updated).toLocaleTimeString('en-AU')}` + (missing ? `. ${missing} holding(s) have no price and are left out of the totals.` : '');
-    const row = h => {
-      const first = `<tr><td>${esc(h.name)}<small>${esc(h.symbol)} ${esc(h.error || h.warn || '')}</small><td>${h.units.toFixed(3)}`;
-      if (h.error) return first + `<td>–<td>–<td>–<td>${aud(h.cost)}<td>–<td>–`;
-      const g = h.value - h.cost;
-      return first + `<td>${h.ccy === 'INR' ? '₹' : '$'}${h.price.toFixed(2)}<small>${esc(h.asAt)}</small><td>${signed(h.day)}<td>${aud(h.value)}<td>${aud(h.cost)}<td>${signed(g)}<td>${signed(g, (g / h.cost * 100).toFixed(1) + '%')}`;
-    };
-    // Totals leave out holdings with no price, so value, cost and gain stay comparable.
-    const totals = (label, list) => {
-      const priced = list.filter(h => !h.error), add = k => priced.reduce((s, h) => s + h[k], 0);
-      const v = add('value'), c = add('cost');
-      return `<tr class="sum"><td>${esc(label)}<td><td><td>${signed(add('day'))}<td>${aud(v)}<td>${aud(c)}<td>${signed(v - c)}<td>${c ? signed(v - c, ((v - c) / c * 100).toFixed(1) + '%') : '–'}`;
-    };
-    const groups = {};
-    for (const h of held) (groups[h.account || 'No account'] ||= []).push(h);
-    $('rows').innerHTML = Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([name, list]) =>
-      `<tr class="group"><th colspan="8">${esc(name)}</tr>` + list.map(row).join('') + totals(name + ' total', list)).join('');
-    $('grand').innerHTML = totals('Total market value', held);
+    const rows = await fetchTrades();
+    if (run !== latest) return;
+    trades = rows;
+    fillLists();
+    showTrades();
+    if (!trades.length) { fillAccounts(); $('total').textContent = aud(0); $('status').textContent = 'No trades yet. Add one on the Trade log tab.'; showTrades(); return; }
+    const symbols = [...new Set(trades.map(t => t.symbol))], benchmark = saved('benchmark', 'VAS');
+    // Price history is large, so fetch it only when the symbols or benchmark change, or once an hour.
+    const key = symbols.join() + benchmark + new Date().getHours();
+    const reply = await db.functions.invoke('prices', { body: { symbols, benchmark, withHistory: key !== historyKey } });
+    if (run !== latest) return;
+    if (reply.error) throw new Error(reply.error.message);
+    data = reply.data;
+    if (data.months) { history_ = data; historyKey = key; }
+    render();
   } catch (e) { $('status').textContent = 'Could not update prices: ' + e.message + '. Retrying in 60 seconds.'; }
 }
-let trades = [];
-const filters = { fSymbol: ['symbol', 'All symbols'], fAccount: ['account', 'All accounts'], fType: ['type', 'All types'] };
-const num = (n, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: 4 });
+const ticked = new Set();
+const filters = { fAccount: ['account', 'All accounts'], fType: ['type', 'All types'] };
+function fillLists() {
+  for (const [id, [k, all]] of Object.entries(filters)) {
+    const picked = $(id).value;
+    $(id).innerHTML = `<option value="">${all}</option>` + [...new Set(trades.map(t => t[k]))].sort().map(v => `<option>${esc(v)}</option>`).join('');
+    $(id).value = picked;
+    $(id).onchange = showTrades;
+  }
+  fillTicks();
+  fillAccounts();
+  listSymbols();
+}
+const COLUMNS = [['date', 'Date'], ['type', 'Type'], ['symbol', 'Symbol'], ['qty', 'Units'], ['price', 'Price'], ['amount', 'Amount'], ['fees', 'Fees'], ['account', 'Account']];
+let sort = { key: 'date', dir: -1 };
+// Money columns are compared in AUD so that rupee and dollar trades sort correctly against each other.
+function sortValue(t, key) {
+  const k = view?.quotes[t.symbol]?.ccy === 'INR' ? view.rate : 1;
+  return key === 'amount' ? t.qty * t.price * k : key === 'price' || key === 'fees' ? t[key] * k : t[key];
+}
+function compare(a, b) {
+  const x = sortValue(a, sort.key), y = sortValue(b, sort.key);
+  return sort.dir * ((typeof x === 'number' ? x - y : x.localeCompare(y)) || a.date.localeCompare(b.date));
+}
 function showTrades() {
-  const list = trades.filter(t => Object.entries(filters).every(([id, [k]]) => !$(id).value || t[k] === $(id).value));
+  $('sortRow').innerHTML = COLUMNS.map(([key, name]) => `<th aria-sort="${sort.key !== key ? 'none' : sort.dir > 0 ? 'ascending' : 'descending'}"><button type="button" data-sort="${key}">${name}${sort.key !== key ? ' ↕' : sort.dir > 0 ? ' ▲' : ' ▼'}</button>`).join('') + '<th>';
+  const list = trades.filter(t => (!ticked.size || ticked.has(t.symbol)) && Object.entries(filters).every(([id, [k]]) => !$(id).value || t[k] === $(id).value)).sort(compare);
   $('count').textContent = `${list.length} of ${trades.length} trades`;
   $('trades').innerHTML = list.map(t => {
-    const c = /^[A-Z]{2,5}$/.test(t.symbol) ? '$' : '₹';
-    return `<tr><td>${t.date.split('-').reverse().join('/')}<td>${esc(t.type)}<td>${esc(t.symbol)}<td>${num(t.qty, 3)}<td>${c}${num(t.price)}<td>${c}${num(t.qty * t.price)}<td>${c}${num(t.fees)}<td>${esc(t.account)}<td><button type="button" data-id="${t.id}">Delete</button>`;
+    const c = (view?.quotes[t.symbol]?.ccy ?? 'AUD') === 'INR' ? '₹' : '$', split = t.type === 'Split';
+    return `<tr><td>${t.date.split('-').reverse().join('/')}<td>${esc(t.type)}<td>${link(t.symbol)}<td>${split ? '× ' + num(t.qty, 0) : num(t.qty, 3)}<td>${split ? '–' : c + num(t.price)}<td>${split ? '–' : c + (t.qty * t.price).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<td>${c}${num(t.fees)}<td>${esc(t.account)}<td><button type="button" class="del" data-id="${t.id}">Delete</button>`;
   }).join('');
 }
-async function loadTrades() {
-  try {
-    trades = (await fetchTrades()).reverse();
-    for (const [id, [k, all]] of Object.entries(filters)) {
-      const picked = $(id).value;
-      $(id).innerHTML = `<option value="">${all}</option>` + [...new Set(trades.map(t => t[k]))].sort().map(v => `<option>${esc(v)}</option>`).join('');
-      $(id).value = picked;
-      $(id).onchange = showTrades;
-    }
-    showTrades();
-  } catch (e) { $('count').textContent = 'Could not load trades. Refresh the page to try again.'; }
+function fillTicks() {
+  const symbols = [...new Set(trades.map(t => t.symbol))].sort();
+  for (const s of ticked) if (!symbols.includes(s)) ticked.delete(s);
+  $('symbolTicks').innerHTML = symbols.map(s => `<label><input type="checkbox" value="${esc(s)}"${ticked.has(s) ? ' checked' : ''}><span>${esc(s)}${view?.quotes[s] ? ' · ' + esc(view.quotes[s].name) : ''}</span></label>`).join('');
+  $('fSymbolLabel').textContent = ticked.size ? `${ticked.size} symbol${ticked.size > 1 ? 's' : ''} ticked` : 'All symbols';
 }
-function tab(log) {
-  $('log').hidden = !log; $('holdings').hidden = log;
-  $('tabT').setAttribute('aria-pressed', log); $('tabH').setAttribute('aria-pressed', !log);
+function fillAccounts() {
+  const picked = $('account').value;
+  $('account').innerHTML = '<option value="">Account</option>' + [...new Set(trades.map(t => t.account).filter(Boolean))].sort().map(a => `<option>${esc(a)}</option>`).join('') + '<option value="+new">+ New account…</option>';
+  $('account').value = picked;
 }
-$('tabH').onclick = () => tab(false); $('tabT').onclick = () => tab(true);
-$('add').onsubmit = async e => {
+async function insert(rows, form) {
+  const { error } = await db.from('trades').insert(rows);
+  if (error) return alert('Not saved: ' + error.message);
+  form.reset(); historyKey = ''; load();
+}
+const TABS = { dashboard: 'Dashboard', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing', performance: 'Monthly performance' };
+function tab(id) {
+  for (const k of Object.keys(TABS)) $(k).hidden = k !== id;
+  for (const b of $('tabs').children || []) b.setAttribute('aria-pressed', b.dataset.tab === id);
+}
+$('tabs').innerHTML = Object.entries(TABS).map(([id, name], i) => `<button type="button" data-tab="${id}" aria-pressed="${!i}">${name}</button>`).join('');
+$('tabs').onclick = e => { if (e.target.dataset.tab) tab(e.target.dataset.tab); };
+let myFunds = [];
+function showMyFunds() {
+  $('myFunds').innerHTML = myFunds.length ? 'My added funds: ' + myFunds.map(f => `<button type="button" data-use="${esc(f.code)}" title="${esc(f.name)}">${esc(f.code)} · ${esc(f.name)}</button><button type="button" data-remove="${esc(f.code)}" aria-label="Remove ${esc(f.name)}">×</button>`).join(' ') : '';
+}
+function listSymbols() {
+  const names = Object.fromEntries(myFunds.map(f => [f.code, f.name]));
+  for (const t of trades) names[t.symbol] = view?.quotes[t.symbol]?.name || names[t.symbol] || '';
+  $('symbols').innerHTML = Object.keys(names).sort().map(s => `<option value="${esc(s)}">${esc(names[s])}</option>`).join('');
+}
+async function saveFunds(list) {
+  const { error } = await db.auth.updateUser({ data: { funds: list } });
+  if (error) return alert('Fund list not saved: ' + error.message);
+  myFunds = list; showMyFunds(); listSymbols();
+}
+$('addFund').onclick = async () => {
+  const code = $('fund').value, name = $('fund').selectedOptions[0].textContent;
+  await saveFunds([...myFunds.filter(f => f.code !== code), { code, name }]);
+  if (myFunds.some(f => f.code === code)) $('findNote').textContent = 'Added. It is now in your list and in the symbol box suggestions.';
+};
+$('myFunds').onclick = e => {
+  const { use, remove } = e.target.dataset;
+  if (use) $('symbol').value = use;
+  if (remove) saveFunds(myFunds.filter(f => f.code !== remove));
+};
+const showNewAccount = on => { $('newAccount').hidden = !on; $('newAccount').required = on; };
+$('account').onchange = () => { showNewAccount($('account').value === '+new'); if (!$('newAccount').hidden) $('newAccount').focus(); };
+$('add').onreset = () => { showNewAccount(false); $('matches').hidden = true; };
+$('add').onsubmit = e => {
   e.preventDefault();
-  const t = Object.fromEntries(new FormData(e.target)); t.symbol = t.symbol.trim().toUpperCase();
-  const { error } = await db.from('trades').insert(t);
-  if (error) return alert('Trade not saved: ' + error.message);
-  e.target.reset(); loadTrades(); load();
+  const f = Object.fromEntries(new FormData(e.target)), symbol = f.symbol.trim().toUpperCase();
+  const account = f.account === '+new' ? f.newAccount.trim() : f.account;
+  if (!/^[A-Z0-9_]{1,30}$/.test(symbol)) return alert('That is not a symbol. For an Indian fund, click Find fund and choose it from the list.');
+  if (!account) return alert('Enter the account name.');
+  insert({ date: f.date, type: f.type, symbol, qty: +f.qty, price: +f.price, fees: +f.fees || 0, account }, e.target);
+};
+$('find').onclick = async () => {
+  const search = $('symbol').value.trim();
+  $('matches').hidden = false; $('fund').hidden = true; $('addFund').hidden = true;
+  if (search.length < 3) return $('findNote').textContent = 'Type at least 3 letters of the fund name in the symbol box first.';
+  $('findNote').textContent = 'Searching…';
+  const { data, error } = await db.functions.invoke('prices', { body: { search } });
+  if (error || !data.funds) return $('findNote').textContent = 'Search failed. Check that the prices function has been updated in Supabase.';
+  if (!data.funds.length) return $('findNote').textContent = 'No funds found. Try fewer words.';
+  $('fund').hidden = false;
+  $('fund').innerHTML = `<option value="">Choose a fund (${data.funds.length} found)</option>` + data.funds.map(x => `<option value="${esc(x.schemeCode)}">${esc(x.schemeName)}</option>`).join('');
+  $('findNote').textContent = 'Check Direct or Regular, and Growth, against your statement.';
+};
+$('fund').onchange = () => { const code = $('fund').value; $('addFund').hidden = !code; if (code) $('symbol').value = code; };
+$('symbolTicks').onchange = e => {
+  ticked[e.target.checked ? 'add' : 'delete'](e.target.value);
+  fillTicks(); showTrades();
+};
+$('clearSymbols').onclick = () => { ticked.clear(); fillTicks(); showTrades(); };
+// Close the tick list when you click elsewhere. composedPath still works after the list is redrawn.
+if (document.addEventListener) document.addEventListener('click', e => { if (!e.composedPath().includes($('fSymbol'))) $('fSymbol').open = false; });
+$('sortRow').onclick = e => {
+  const key = e.target.dataset.sort;
+  if (!key) return;
+  sort = { key, dir: sort.key === key ? -sort.dir : key === 'date' || key === 'amount' ? -1 : 1 };
+  showTrades();
 };
 $('trades').onclick = async e => {
   const id = e.target.dataset.id;
   if (!id || !confirm('Delete this trade?')) return;
   const { error } = await db.from('trades').delete().eq('id', id);
   if (error) return alert('Trade not deleted: ' + error.message);
-  loadTrades(); load();
+  trades = trades.filter(t => String(t.id) !== id); showTrades();
+  historyKey = ''; load();
+};
+$('rebalance').onchange = e => {
+  const x = e.target;
+  if (x.dataset.target) save('targets', { ...saved('targets', {}), [x.dataset.target]: +x.value || 0 });
+  else if (x.dataset.category) save('categories', { ...saved('categories', {}), [x.dataset.category]: x.value.trim() });
+  else if (x.id === 'newMoney') save('newMoney', +x.value || 0);
+  x.blur(); render();
+};
+$('performance').onchange = e => {
+  if (e.target.id !== 'benchmark') return;
+  const code = e.target.value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,10}$/.test(code)) return alert('Enter an ASX code, such as VAS.');
+  save('benchmark', code); e.target.blur(); load();
 };
 let timer;
 function show(session) {
   $('login').hidden = !!session; $('app').hidden = !session;
-  if (session && !timer) { loadTrades(); load(); timer = setInterval(load, 60000); }
+  if (session && !timer) { myFunds = session.user?.user_metadata?.funds || []; showMyFunds(); load(); timer = setInterval(load, 60000); }
 }
 $('login').onsubmit = async e => {
   e.preventDefault();
