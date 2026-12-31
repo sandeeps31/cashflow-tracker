@@ -1,7 +1,7 @@
 <!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cashflow Tracker</title>
 <style>
-:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14231f;--line:#d5ddda;--up:#08704a;--down:#b3261e;--bar:#2a78d6;--s1:#2a78d6;--s2:#d9611e;--s3:#7a52c7}
-@media(prefers-color-scheme:dark){:root{--bg:#101816;--card:#18231f;--ink:#e5eeea;--line:#2d3b36;--up:#5ed3a2;--down:#ff8a80;--bar:#3987e5;--s1:#3987e5;--s2:#d95926;--s3:#9085e9}}
+:root{color-scheme:light dark;--bg:#f5f7f6;--card:#fff;--ink:#14231f;--line:#d5ddda;--up:#08704a;--down:#b3261e;--bar:#257de0;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647}
+@media(prefers-color-scheme:dark){:root{--bg:#101816;--card:#18231f;--ink:#e5eeea;--line:#2d3b36;--up:#5ed3a2;--down:#ff8a80;--bar:#338ced;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263}}
 body{margin:0 auto;max-width:1100px;padding:20px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 h1{font-size:2.6rem;margin:0}h3{margin:20px 0 0}.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);margin:12px 0}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -19,16 +19,20 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 #fSymbol>div{position:absolute;z-index:2;left:0;width:min(30em,85vw);max-height:22em;overflow:auto;padding:8px;background:var(--card);border:1px solid var(--line)}#symbolTicks label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
+.donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:170px;flex:none;margin:auto}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
+.spark{width:110px;vertical-align:middle}.num{width:7em}
 </style>
 <h2>Cashflow Tracker: Stocks</h2>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
 <main id="app" hidden>
 <button type="button" id="signout">Sign out</button>
-<p>Total market value (AUD)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p>
+<p><label>Show amounts in <select id="currency"><option value="INR">Rupees (INR)</option><option value="AUD">Australian dollars (AUD)</option></select></label> <label>Account <select id="viewAccount"><option value="">All accounts</option></select></label></p>
+<p>Total market value (<span id="curName">INR</span>)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p>
 <nav id="tabs"></nav>
 <section id="dashboard"></section>
 <section id="holdings" hidden>
 <div class="wrap"><table><thead><tr><th>Holding<th>Units<th>Price<th>Last change<th>Value<th>Cost<th>Gain<th>Gain %</tr></thead><tbody id="rows"></tbody><tfoot id="grand"></tfoot></table></div>
+<div id="detail"></div>
 </section>
 <section id="log" hidden>
 <form id="add"><input name="date" type="date" required aria-label="Date"><select name="type" aria-label="Type"><option>Buy<option>Sell<option>Dividend</select>
@@ -54,9 +58,8 @@ const SUPABASE_URL = 'https://xtgtcfgngczwuryfnphz.supabase.co', SUPABASE_KEY = 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const aud = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD' });
 const num = (n, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: 4 });
-const signed = (n, t) => `<span class="${n < 0 ? 'down' : 'up'}">${t ?? aud(n)}</span>`;
+const signed = (n, t) => `<span class="${n < 0 ? 'down' : 'up'}">${t ?? money(n)}</span>`;
 const pct = (n, base) => base > 0 ? signed(n, (n / base * 100).toFixed(1) + '%') : '–';
 // A symbol link shows the full name on hover. ASX codes open Market Index, fund codes open AMFI's NAV list.
 const link = s => `<a href="${/^\d{6}$/.test(s) ? 'https://www.amfiindia.com/net-asset-value/nav-download' : 'https://www.marketindex.com.au/asx/' + encodeURIComponent(s.toLowerCase())}" target="_blank" rel="noopener" title="${esc(view?.quotes[s]?.name || s)}">${esc(s)}</a>`;
@@ -65,6 +68,11 @@ const table = (head, rows, foot = '') => `<div class="wrap"><table><thead><tr>${
 // Per-browser settings (categories, targets, benchmark). Storage can be unavailable, so failures are ignored.
 const saved = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// Amounts are shown in the currency you pick. perInr is the value of one rupee in dollars on the day in question.
+let cur = saved('currency', 'INR');
+const conv = (ccy, perInr) => ccy === cur ? 1 : ccy === 'INR' ? perInr : 1 / perInr;
+const money = n => n.toLocaleString('en-AU', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' });
+const whole = n => n.toLocaleString('en-AU', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
 
 // Categories from the Setup tab of your spreadsheet.
 const CATEGORY = {
@@ -75,31 +83,32 @@ const CATEGORY = {
 const category = s => saved('categories', {})[s] || CATEGORY[s] || 'Uncategorised';
 
 // ---------- Calculations ----------
-// Walks the trades in date order using average cost. All money is AUD at the rate on the trade date.
+// Walks the trades in date order using average cost. Money is converted at the rate on the trade date.
+// lcost and ldividends stay in the trade's own currency.
 function ledger(trades, quotes, rateOn, upTo = '9999') {
   const hold = {}, sales = [], income = [], flows = [];
   for (const t of trades) {
     if (t.date > upTo) continue;
-    const key = t.symbol + '|' + t.account, inr = quotes[t.symbol].ccy === 'INR', k = inr ? rateOn(t.date) : 1;
-    const h = hold[key] ||= { symbol: t.symbol, account: t.account, units: 0, cost: 0, dividends: 0 };
+    const key = t.symbol + '|' + t.account, ccy = quotes[t.symbol].ccy, k = ccy === cur ? 1 : conv(ccy, rateOn(t.date));
+    const h = hold[key] ||= { symbol: t.symbol, account: t.account, units: 0, cost: 0, dividends: 0, lcost: 0, ldividends: 0 };
     const amount = t.qty * t.price * k, fees = t.fees * k;
-    if (t.type === 'Buy') { h.units += t.qty; h.cost += amount + fees; flows.push({ date: t.date, amount: amount + fees }); }
+    if (t.type === 'Buy') { h.units += t.qty; h.cost += amount + fees; h.lcost += t.qty * t.price + t.fees; flows.push({ date: t.date, type: 'Buy', amount: amount + fees }); }
     else if (t.type === 'Sell') {
       const n = Math.min(t.qty, h.units), proceeds = (amount - fees) * n / t.qty, cost = h.units ? h.cost * n / h.units : 0;
-      h.units -= n; h.cost -= cost;
+      h.lcost -= h.units ? h.lcost * n / h.units : 0; h.units -= n; h.cost -= cost;
       sales.push({ date: t.date, symbol: t.symbol, account: t.account, units: n, proceeds, cost, gain: proceeds - cost });
-      flows.push({ date: t.date, amount: -proceeds });
+      flows.push({ date: t.date, type: 'Sell', amount: -proceeds });
     } else if (t.type === 'Split') h.units *= t.qty;
     else if (t.type === 'Return of capital') {
-      h.cost -= amount - fees;
+      h.cost -= amount - fees; h.lcost -= t.qty * t.price - t.fees;
       if (h.cost < 0) { sales.push({ date: t.date, symbol: t.symbol, account: t.account, units: 0, proceeds: -h.cost, cost: 0, gain: -h.cost }); h.cost = 0; }
-      flows.push({ date: t.date, amount: -(amount - fees) });
+      flows.push({ date: t.date, type: 'Sell', amount: -(amount - fees) });
     } else {
-      h.dividends += amount - fees;
+      h.dividends += amount - fees; h.ldividends += t.qty * t.price - t.fees;
       income.push({ date: t.date, symbol: t.symbol, account: t.account, amount: amount - fees });
-      flows.push({ date: t.date, amount: -(amount - fees) });
+      flows.push({ date: t.date, type: 'Dividend', amount: -(amount - fees) });
     }
-    if (h.units < 1e-6) { h.units = 0; h.cost = 0; }
+    if (h.units < 1e-6) { h.units = 0; h.cost = 0; h.lcost = 0; }
   }
   return { hold: Object.values(hold), sales, income, flows };
 }
@@ -123,14 +132,17 @@ function monthly(trades, quotes, rateOn, rate, hist, today) {
       if (price == null) { complete = false; continue; }
       // Yahoo restates old ASX prices for later splits, so restate the old unit counts to match.
       const later = current || inr ? 1 : usable.filter(t => t.type === 'Split' && t.symbol === h.symbol && t.account === h.account && t.date > `${m}-31`).reduce((f, t) => f * t.qty, 1);
-      value += h.units * later * price * (inr ? (current ? rate : rateOn(`${m}-31`)) : 1);
+      value += h.units * later * price * (q.ccy === cur ? 1 : conv(q.ccy, current ? rate : rateOn(`${m}-31`)));
     }
     const inMonth = book.flows.filter(f => f.date.slice(0, 7) === m);
     const flow = total(inMonth, 'amount');
     const weighted = inMonth.reduce((s, f) => s + f.amount * Math.max(0, days - +f.date.slice(8) + 1) / days, 0);
     const base = (previous || 0) + weighted;
     const change = s => { const a = at(s, prevMonth || ''), b = at(s, m); return prevMonth && a && b ? b / a - 1 : null; };
-    out.push({ month: m, value: complete ? value : null, invested: total(book.hold, 'cost'), flow,
+    const sum = type => Math.abs(total(inMonth.filter(f => f.type === type), 'amount'));
+    out.push({ month: m, value: complete ? value : null, start: previous, buys: sum('Buy'), sells: sum('Sell'), divs: sum('Dividend'),
+      gain: complete && previous !== null ? value - previous - sum('Buy') + sum('Sell') : null,
+      end: current ? today : `${m}-${days}`, invested: total(book.hold, 'cost'), flow,
       ret: complete && previous !== null && base > 1 ? (value - (previous || 0) - flow) / base : null,
       sp500: change(hist.sp500), bench: change(hist.bench) });
     previous = complete ? value : null; prevMonth = m;
@@ -145,21 +157,96 @@ function calculate(all, data, hist, today) {
   const book = ledger(all, quotes, rateOn);
   const holdings = book.hold.map(h => {
     const p = quotes[h.symbol], x = { ...p, ...h };
-    if (!p.error) { const k = p.ccy === 'INR' ? data.rate : 1; x.value = h.units * p.price * k; x.day = h.units * (p.price - p.prev) * k; }
+    if (!p.error) { const k = conv(p.ccy, data.rate); x.lvalue = h.units * p.price; x.value = h.units * p.price * k; x.day = h.units * (p.price - p.prev) * k; }
     return x;
   });
   const held = holdings.filter(h => h.units).sort((a, b) => (b.value || 0) - (a.value || 0));
-  return { ...book, holdings, held, priced: held.filter(h => !h.error), quotes, rate: data.rate,
-    months: hist ? monthly(all, quotes, rateOn, data.rate, hist, today) : null };
+  const run = list => hist ? monthly(list, quotes, rateOn, data.rate, hist, today) : null;
+  return { ...book, holdings, held, priced: held.filter(h => !h.error), quotes, rate: data.rate, hist, today, all, rateOn, run, months: run(all) };
+}
+
+// Money-weighted return (XIRR) between two month ends. Shown per year when the period is longer than a year.
+function performanceFor(months, flows, from, to) {
+  const inRange = (months || []).filter(m => m.month >= from && m.month <= to);
+  if (!inRange.length) return null;
+  const first = inRange[0], last = inRange[inRange.length - 1];
+  const period = flows.filter(f => f.date.slice(0, 7) >= first.month && f.date <= last.end);
+  const sum = type => Math.abs(total(period.filter(f => f.type === type), 'amount'));
+  const p = { start: first.start, end: last.value, buys: sum('Buy'), sells: sum('Sell'), divs: sum('Dividend'), ret: null, gain: null, days: 0 };
+  if (p.start === null || p.end === null) return p;
+  p.gain = p.end - p.start - p.buys + p.sells;
+  const cash = period.map(f => ({ date: f.date, amount: -f.amount }));
+  if (p.start) { const d = new Date(first.month + '-01T00:00:00Z'); d.setUTCDate(0); cash.unshift({ date: d.toISOString().slice(0, 10), amount: -p.start }); }
+  if (!cash.length) return p;
+  cash.push({ date: last.end, amount: p.end });
+  const years = d => (Date.parse(d) - Date.parse(cash[0].date)) / 31557600000;
+  const npv = r => cash.reduce((s, c) => s + c.amount * Math.pow(1 + r, -years(c.date)), 0);
+  p.days = years(last.end) * 365.25;
+  let lo = -0.9999, hi = 100;
+  if (p.days < 1 || npv(lo) * npv(hi) > 0) return p;
+  for (let i = 0; i < 200; i++) { const mid = (lo + hi) / 2; if (npv(lo) * npv(mid) <= 0) hi = mid; else lo = mid; }
+  p.ret = p.days < 365 ? Math.pow(1 + lo, years(last.end)) - 1 : lo;
+  return p;
 }
 
 // ---------- Charts ----------
-function bars(title, list, keyOf) {
+const empty = (title, text) => `<div class="card"><h3>${title}</h3><p>${text}</p></div>`;
+const key = i => `<span class="key" style="background:var(--s${i + 1})"></span>`;
+function donut(title, list, keyOf) {
   const groups = {};
   for (const h of list) groups[keyOf(h)] = (groups[keyOf(h)] || 0) + h.value;
-  const sum = Object.values(groups).reduce((a, b) => a + b, 0), max = Math.max(...Object.values(groups));
-  return `<div class="card"><h3>${title}</h3>` + Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
-    `<div class="bar" title="${esc(k)}: ${aud(v)}"><div><span>${esc(k)}</span><span>${aud(v)} · ${(v / sum * 100).toFixed(1)}%</span></div><i style="width:${v / max * 100}%"></i></div>`).join('') + '</div>';
+  let slices = Object.entries(groups).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const sum = slices.reduce((s, x) => s + x[1], 0);
+  if (!sum) return empty(title, 'Nothing to show yet.');
+  if (slices.length > 8) slices = [...slices.slice(0, 7), [`Other (${slices.length - 7})`, slices.slice(7).reduce((s, x) => s + x[1], 0)]];
+  let angle = 0;
+  const point = (a, r) => `${(100 + r * Math.sin(a)).toFixed(2)},${(100 - r * Math.cos(a)).toFixed(2)}`;
+  const arcs = slices.map(([name, v], i) => {
+    const from = angle, to = angle += Math.min(v / sum, .9999) * 2 * Math.PI, big = to - from > Math.PI ? 1 : 0;
+    return `<path d="M${point(from, 95)}A95,95 0 ${big} 1 ${point(to, 95)}L${point(to, 55)}A55,55 0 ${big} 0 ${point(from, 55)}Z" fill="var(--s${i + 1})" stroke="var(--card)" stroke-width="2"><title>${esc(name)}: ${money(v)} (${(v / sum * 100).toFixed(1)}%)</title></path>`;
+  }).join('');
+  return `<div class="card"><h3>${title}</h3><div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="${title}">${arcs}</svg><ul>${slices.map(([name, v], i) => `<li>${key(i)}<span>${esc(name)}</span><b title="${money(v)}">${(v / sum * 100).toFixed(1)}%</b>`).join('')}</ul></div></div>`;
+}
+// Columns grow from zero. A series value is a number, or [from, to] for a floating (waterfall) column.
+function columns(title, labels, series, format, stacked) {
+  const spans = labels.map((_, i) => {
+    let up = 0, down = 0;
+    return series.map(s => {
+      const v = s.values[i];
+      if (v == null) return null;
+      if (Array.isArray(v)) return v;
+      if (!stacked) return [0, v];
+      const from = v < 0 ? down : up;
+      if (v < 0) down += v; else up += v;
+      return [from, from + v];
+    });
+  });
+  const ends = spans.flat().filter(Boolean).flat();
+  if (!ends.some(v => v)) return empty(title, 'Nothing to show yet.');
+  const lo = Math.min(0, ...ends), hi = Math.max(0, ...ends), pad = (hi - lo) * .06;
+  const Y = v => 260 - (v - lo + (lo < 0 ? pad : 0)) / (hi - lo + pad * (lo < 0 ? 2 : 1)) * 245;
+  const slot = 890 / labels.length, width = Math.min(48, slot * .7 / (stacked ? 1 : series.length)), every = Math.ceil(labels.length / (labels.length > 8 ? 9 : 8));
+  const grid = [...new Set([lo, 0, hi])].map(v => `<line x1="90" x2="980" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="84" y="${Y(v) + 4}" text-anchor="end">${format(v)}</text>`).join('');
+  const marks = spans.map((list, i) => {
+    const centre = 90 + slot * (i + .5);
+    const rects = list.map((span, n) => {
+      if (!span) return '';
+      const value = span[1] - span[0], x = stacked ? centre - width / 2 : centre - width * series.length / 2 + width * n;
+      const top = Y(Math.max(...span)), height = Math.max(value ? 1 : 0, Y(Math.min(...span)) - top);
+      return `<rect x="${x}" y="${top}" width="${Math.max(1, width - 2)}" height="${height}" rx="2" fill="${series[n].colour ? series[n].colour(value, i) : `var(--s${n + 1})`}"><title>${series[n].name ? series[n].name + ', ' : ''}${esc(labels[i])}: ${format(value)}</title></rect>`;
+    }).join('');
+    // Long names go on two lines so that neighbours do not overlap.
+    const words = labels[i].split(' '), cut = labels[i].length > 16 ? Math.ceil(words.length / 2) : words.length;
+    const name = [words.slice(0, cut), words.slice(cut)].filter(w => w.length).map((w, n) => `<tspan x="${centre}" y="${282 + n * 14}">${esc(w.join(' '))}</tspan>`).join('');
+    return rects + (i % every ? '' : `<text text-anchor="middle">${name}</text>`);
+  }).join('');
+  return `<div class="card"><h3>${title}</h3><svg viewBox="0 0 1000 302" role="img" aria-label="${title}">${grid}${marks}</svg>${series.length > 1 ? `<div>${series.map((s, n) => key(n) + s.name).join('')}</div>` : ''}</div>`;
+}
+function spark(values) {
+  const v = values.filter(x => x != null);
+  if (v.length < 2) return '–';
+  const lo = Math.min(...v), range = Math.max(...v) - lo || 1;
+  return `<svg class="spark" viewBox="0 0 110 28" role="img" aria-label="Price trend"><title>${v[0].toFixed(2)} to ${v[v.length - 1].toFixed(2)}</title><polyline fill="none" stroke="var(--s1)" stroke-width="2" points="${v.map((x, i) => `${2 + i * 106 / (v.length - 1)},${26 - (x - lo) / range * 24}`).join(' ')}"/></svg>`;
 }
 function lines(labels, series, format) {
   const values = series.flatMap(s => s.values).filter(v => v != null);
@@ -182,87 +269,169 @@ const financialYear = d => 'FY' + (+d.slice(0, 4) + (+d.slice(5, 7) >= 7 ? 1 : 0
 const sumBy = (list, key, value) => list.reduce((o, x) => (o[key(x)] = (o[key(x)] || 0) + x[value], o), {});
 
 // ---------- Tabs ----------
+const busy = id => $(id).contains?.(document.activeElement);  // do not redraw while you are using a control
+const card = (label, v) => `<div class="card">${label}<b>${v}</b></div>`;
+const percent = v => v == null ? '–' : signed(v, (v * 100).toFixed(1) + '%');
+const range = { from: '', to: '' };
 function showDashboard(d) {
+  if (busy('dashboard')) return;
   const value = total(d.priced, 'value'), cost = total(d.priced, 'cost'), realised = total(d.sales, 'gain'), dividends = total(d.income, 'amount');
-  const card = (label, v) => `<div class="card">${label}<b>${v}</b></div>`;
   const byCategory = {};
   for (const h of d.priced) (byCategory[category(h.symbol)] ||= []).push(h);
-  $('dashboard').innerHTML = `<div class="cards">${card('Cost of holdings', aud(cost))}${card('Unrealised gain', signed(value - cost) + ' ' + pct(value - cost, cost))}${card('Realised gain', signed(realised))}${card('Dividends', aud(dividends))}${card('Total gain', signed(value - cost + realised + dividends))}</div>
-    <div class="grid">${bars('By account', d.priced, h => h.account || 'No account')}${bars('By category', d.priced, h => category(h.symbol))}${bars('By currency', d.priced, h => h.ccy)}</div>
-    <h3>Performance by category</h3>` +
-    table(['Category', 'Value', 'Cost', 'Gain', 'Gain %'], Object.entries(byCategory).map(([name, list]) => { const v = total(list, 'value'), c = total(list, 'cost'); return `<tr><td>${esc(name)}<td>${aud(v)}<td>${aud(c)}<td>${signed(v - c)}<td>${pct(v - c, c)}`; })) +
-    '<h3>Portfolio value over time</h3>' + (d.months
-      ? lines(d.months.map(m => monthName(m.month)), [{ name: 'Value', values: d.months.map(m => m.value) }, { name: 'Cost of holdings', values: d.months.map(m => m.invested) }], v => '$' + Math.round(v).toLocaleString('en-AU'))
-      : '<p>Price history is not available yet. Update the prices function in Supabase, then refresh.</p>');
+  const count = new Set(d.priced.map(h => h.symbol)).size;
+  let html = `<p>As of ${d.today.split('-').reverse().join('/')}, your portfolio has a market value of ${money(value)} across ${count} holdings.</p>
+    <div class="cards">${card('Cost of holdings', money(cost))}${card('Unrealised gain', signed(value - cost) + ' ' + pct(value - cost, cost))}${card('Realised gain', signed(realised))}${card('Dividends', money(dividends))}${card('Total gain', signed(value - cost + realised + dividends))}</div>
+    <div class="grid">${donut('Your portfolio holdings', d.priced, h => d.quotes[h.symbol].name)}${donut('Your investment accounts', d.priced, h => h.account || 'No account')}${donut('Your investment categories', d.priced, h => category(h.symbol))}${donut('Your portfolio by currency', d.priced, h => h.ccy)}</div>
+    <h3>Performance of your portfolio</h3>`;
+  const categoryTable = returns => table(['Category', 'Value', 'Cost', 'Gain', 'Gain %', 'Money-weighted return'], Object.entries(byCategory).map(([name, list]) => { const v = total(list, 'value'), c = total(list, 'cost'); return `<tr><td>${esc(name)}<td>${money(v)}<td>${money(c)}<td>${signed(v - c)}<td>${pct(v - c, c)}<td>${percent(returns[name])}`; }));
+  if (!d.months?.length) return $('dashboard').innerHTML = html + '<p>Price history is not available yet. Update the prices function in Supabase, then refresh.</p>' + categoryTable({});
+  const months = d.months.map(m => m.month), first = months[0], last = months[months.length - 1];
+  const from = months.includes(range.from) ? range.from : first, to = months.includes(range.to) && range.to >= from ? range.to : last;
+  const picker = (id, label, picked) => `<label>${label} <select data-range="${id}">${months.map(m => `<option value="${m}"${m === picked ? ' selected' : ''}>${monthName(m)}</option>`).join('')}</select></label> `;
+  const p = performanceFor(d.months, d.flows, from, to), ok = p.gain !== null, invested = p.start + p.buys;
+  const optional = v => v === null ? '–' : money(v);
+  const names = [...new Set([...d.all.map(t => category(t.symbol))])].sort(), returns = {};
+  for (const name of names) {
+    const list = d.all.filter(t => category(t.symbol) === name && !d.quotes[t.symbol].error);
+    returns[name] = performanceFor(d.run(list), ledger(list, d.quotes, d.rateOn).flows, from, to)?.ret;
+  }
+  const shown = names.filter(n => returns[n] != null);
+  const after = p.start + p.buys, before = after - p.sells;
+  html += `<p>${picker('from', 'From', from)}${picker('to', 'To end of', to)}</p>` +
+    table(['', 'Starting value', 'Contributions', 'Withdrawals', 'Investment returns', 'Ending value', 'Dividends'],
+      [`<tr><td>Selected period<td>${optional(p.start)}<td>${money(p.buys)}<td>${money(p.sells)}<td>${ok ? signed(p.gain) : '–'}<td>${optional(p.end)}<td>${money(p.divs)}`]) +
+    `<div class="cards">${card(`Money-weighted return${p.days >= 365 ? ', per year' : ''}`, percent(p.ret))}${card('Multiple of capital', ok && invested ? ((p.end + p.sells + p.divs) / invested).toFixed(2) + 'x' : '–')}${card('Gross return, whole period', ok && invested ? percent((p.gain + p.divs) / invested) : '–')}${card('Value change without money in or out', ok && p.start ? percent((p.end - p.buys + p.sells) / p.start - 1) : '–')}</div>` +
+    (ok ? columns('Change in portfolio value', ['Start', 'Contributions', 'Withdrawals', 'Returns', 'End'],
+      [{ name: '', values: [[0, p.start], [p.start, after], [after, before], [before, p.end], [0, p.end]], colour: (v, i) => i === 0 || i === 4 ? 'var(--s1)' : v < 0 ? 'var(--down)' : 'var(--up)' }], whole) : '') +
+    columns('Performance by investment category (money-weighted return)', shown, [{ name: '', values: shown.map(n => returns[n] * 100) }], v => v.toFixed(1) + '%') +
+    categoryTable(returns) +
+    '<h3>Portfolio value over time</h3>' + lines(d.months.map(m => monthName(m.month)), [{ name: 'Value', values: d.months.map(m => m.value) }, { name: 'Cost of holdings', values: d.months.map(m => m.invested) }], whole);
+  $('dashboard').innerHTML = html;
 }
 function showHoldings(d) {
   const row = h => {
     const first = `<tr><td>${esc(h.name)}<small>${link(h.symbol)} ${esc(h.error || '')}</small><td>${h.units.toFixed(3)}`;
-    if (h.error) return first + `<td>–<td>–<td>–<td>${aud(h.cost)}<td>–<td>–`;
-    return first + `<td>${h.ccy === 'INR' ? '₹' : '$'}${h.price.toFixed(2)}<small>${esc(h.asAt)}</small><td>${signed(h.day)}<td>${aud(h.value)}<td>${aud(h.cost)}<td>${signed(h.value - h.cost)}<td>${pct(h.value - h.cost, h.cost)}`;
+    if (h.error) return first + `<td>–<td>–<td>–<td>${money(h.cost)}<td>–<td>–`;
+    return first + `<td>${h.ccy === 'INR' ? '₹' : '$'}${h.price.toFixed(2)}<small>${esc(h.asAt)}</small><td>${signed(h.day)}<td>${money(h.value)}<td>${money(h.cost)}<td>${signed(h.value - h.cost)}<td>${pct(h.value - h.cost, h.cost)}`;
   };
   // Totals leave out holdings with no price, so value, cost and gain stay comparable.
   const totals = (label, list) => {
     const p = list.filter(h => !h.error), v = total(p, 'value'), c = total(p, 'cost');
-    return `<tr class="sum"><td>${esc(label)}<td><td><td>${signed(total(p, 'day'))}<td>${aud(v)}<td>${aud(c)}<td>${signed(v - c)}<td>${pct(v - c, c)}`;
+    return `<tr class="sum"><td>${esc(label)}<td><td><td>${signed(total(p, 'day'))}<td>${money(v)}<td>${money(c)}<td>${signed(v - c)}<td>${pct(v - c, c)}`;
   };
   const groups = {};
   for (const h of d.held) (groups[h.account || 'No account'] ||= []).push(h);
   $('rows').innerHTML = Object.entries(groups).sort(([a], [b]) => a.localeCompare(b)).map(([name, list]) =>
     `<tr class="group"><th colspan="8">${esc(name)}</tr>` + list.map(row).join('') + totals(name + ' total', list)).join('');
   $('grand').innerHTML = totals('Total market value', d.held);
+
+  const symbols = [...new Set(d.priced.map(h => h.symbol))], sum = total(d.priced, 'value'), accounts = Object.keys(groups).sort();
+  const detail = symbols.map(s => {
+    const list = d.priced.filter(h => h.symbol === s), h = list[0], sign = h.ccy === 'INR' ? '₹' : '$';
+    const units = total(list, 'units'), c = total(list, 'lcost'), v = total(list, 'lvalue'), local = n => sign + num(n), cash = n => sign + n.toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const trend = Object.keys(d.hist?.months?.[s] || {}).sort().slice(-12).map(m => d.hist.months[s][m]);
+    return `<tr><td>${link(s)}<td>${esc(category(s))}<td>${h.ccy}<td>${num(units, 3)}<td>${local(c / units)}<td>${local(h.price)}<td>${cash(c)}<td>${cash(v)}<td>${signed(v - c, (v < c ? '-' : '') + cash(Math.abs(v - c)))}<td>${pct(v - c, c)}<td>${cash(total(list, 'ldividends'))}<td>${(total(list, 'value') / sum * 100).toFixed(1)}%<td>${spark(trend)}`;
+  });
+  const byAccount = symbols.map(s => `<tr><td>${link(s)}` + accounts.map(a => { const h = d.priced.find(x => x.symbol === s && (x.account || 'No account') === a); return h ? `<td>${money(h.value)}<small>${num(h.units, 3)} units</small>` : '<td>–'; }).join(''));
+  $('detail').innerHTML = '<h3>Each holding in its own currency</h3>' +
+    table(['Symbol', 'Category', 'Currency', 'Units', 'Cost per unit', 'Price', 'Cost', 'Market value', 'Gain', 'Gain %', 'Dividends', 'Share of portfolio', 'Price, last 12 months'], detail) +
+    '<h3>Value by investment account</h3>' + table(['Symbol', ...accounts.map(esc)], byAccount);
 }
+const sold = { from: '', to: '' };
 function showRealised(d) {
-  const years = Object.entries(sumBy(d.sales, s => financialYear(s.date), 'gain')).sort().reverse();
-  $('realised').innerHTML = '<h3>By Australian financial year</h3>' + table(['Year', 'Gain'], years.map(([y, g]) => `<tr><td>${y}<td>${signed(g)}`)) +
-    '<h3>Sales</h3>' + table(['Sold', 'Date', 'Account', 'Units', 'Proceeds', 'Cost', 'Gain'], d.sales.slice().reverse().map(s =>
-      `<tr><td>${link(s.symbol)}<td>${s.date.split('-').reverse().join('/')}<td>${esc(s.account)}<td>${num(s.units, 3)}<td>${aud(s.proceeds)}<td>${aud(s.cost)}<td>${signed(s.gain)}`)) +
+  if (busy('realised')) return;
+  const sales = d.sales.filter(s => (!sold.from || s.date >= sold.from) && (!sold.to || s.date <= sold.to));
+  const group = (title, label, keyOf) => {
+    const groups = {};
+    for (const s of sales) (groups[keyOf(s)] ||= []).push(s);
+    return `<h3>${title}</h3>` + table([label, 'Cost', 'Sale proceeds', 'Gain', 'Gain %'], Object.entries(groups).sort().map(([k, list]) =>
+      `<tr><td>${esc(k)}<td>${money(total(list, 'cost'))}<td>${money(total(list, 'proceeds'))}<td>${signed(total(list, 'gain'))}<td>${pct(total(list, 'gain'), total(list, 'cost'))}`));
+  };
+  const date = (id, label) => `<label>${label} <input type="date" data-sold="${id}" value="${sold[id]}"></label> `;
+  $('realised').innerHTML = `<p>${date('from', 'Sold from')}${date('to', 'to')}<small>Leave blank for all dates.</small></p><div class="cards">${card('Realised gain', signed(total(sales, 'gain')))}${card('Sale proceeds', money(total(sales, 'proceeds')))}${card('Cost of units sold', money(total(sales, 'cost')))}</div>` +
+    group('By account', 'Account', s => s.account) + group('By investment category', 'Category', s => category(s.symbol)) + group('By currency', 'Currency', s => d.quotes[s.symbol].ccy) + group('By holding', 'Symbol', s => s.symbol) + group('By Australian financial year', 'Year', s => financialYear(s.date)) +
+    '<h3>Sales</h3>' + table(['Sold', 'Date', 'Account', 'Units', 'Proceeds', 'Cost', 'Gain'], sales.slice().reverse().map(s =>
+      `<tr><td>${link(s.symbol)}<td>${s.date.split('-').reverse().join('/')}<td>${esc(s.account)}<td>${num(s.units, 3)}<td>${money(s.proceeds)}<td>${money(s.cost)}<td>${signed(s.gain)}`)) +
     '<p><small>Uses average cost. Check capital gains for your tax return with your accountant: tax rules on which parcel was sold, and the CGT discount, are not applied.</small></p>';
 }
 function showDividends(d, today) {
+  if (busy('dividends')) return;
   const yearAgo = (+today.slice(0, 4) - 1) + today.slice(4), recent = d.income.filter(x => x.date > yearAgo);
-  const bySymbol = sumBy(recent, x => x.symbol, 'amount'), all = sumBy(d.income, x => x.symbol, 'amount');
-  const value = total(d.priced, 'value');
-  const rows = Object.entries(all).map(([s, amount]) => {
-    const held = total(d.priced.filter(h => h.symbol === s), 'value');
-    return `<tr><td>${link(s)}<td>${aud(amount)}<td>${aud(bySymbol[s] || 0)}<td>${held ? ((bySymbol[s] || 0) / held * 100).toFixed(2) + '%' : '–'}`;
+  const value = total(d.priced, 'value'), thisYear = +today.slice(0, 4);
+  const years = [4, 3, 2, 1, 0].map(n => String(thisYear - n));
+  const inYear = y => total(d.income.filter(x => x.date.startsWith(y)), 'amount');
+  const months = [...Array(24)].map((_, i) => new Date(Date.UTC(thisYear, +today.slice(5, 7) - 24 + i, 1)).toISOString().slice(0, 7));
+  const inMonth = m => total(d.income.filter(x => x.date.startsWith(m)), 'amount');
+  const change = (now, before) => before === null ? '–' : signed(now - before);
+  const pivot = (title, label, keyOf) => {
+    const keys = [...new Set(d.income.map(keyOf))].sort();
+    return `<h3>${title}</h3>` + table([label, ...years], keys.map(k => `<tr><td>${esc(k)}` + years.map(y => `<td>${money(total(d.income.filter(x => keyOf(x) === k && x.date.startsWith(y)), 'amount'))}`).join('')),
+      keys.length ? '<tr><td>Total' + years.map(y => `<td>${money(inYear(y))}`).join('') : '');
+  };
+  // Annual dividend per unit: your own figure if you have typed one, otherwise what was paid over the last 12 months.
+  const overrides = saved('dividendPerUnit', {});
+  let annual = 0;
+  const rows = [...new Set(d.priced.map(h => h.symbol))].map(s => {
+    const list = d.priced.filter(h => h.symbol === s), h = list[0], units = total(list, 'units'), sign = h.ccy === 'INR' ? '₹' : '$';
+    const paid = d.all.filter(t => t.symbol === s && t.type === 'Dividend' && t.date > yearAgo).reduce((a, t) => a + t.qty * t.price - t.fees, 0);
+    const estimate = paid / units, per = overrides[s] ?? estimate, amount = per * units * conv(h.ccy, d.rate);
+    annual += amount;
+    return `<tr><td>${link(s)}<td>${num(units, 3)}<td>${sign}${num(total(list, 'lcost') / units)}<td>${sign}${num(h.price)}<td>${sign}${num(estimate, 4)}<td><input class="num" type="number" step="any" min="0" data-dps="${esc(s)}" value="${overrides[s] ?? ''}" aria-label="Your annual dividend per unit for ${esc(s)}"><td>${money(amount)}<td>${(per * units / total(list, 'lcost') * 100).toFixed(2)}%<td>${(per / h.price * 100).toFixed(2)}%`;
   });
-  const group = (title, key) => `<h3>${title}</h3>` + table([title.split(' ').pop(), 'Dividends'], Object.entries(sumBy(d.income, key, 'amount')).sort().map(([k, v]) => `<tr><td>${esc(k)}<td>${aud(v)}`));
-  $('dividends').innerHTML = `<div class="cards"><div class="card">All dividends<b>${aud(total(d.income, 'amount'))}</b></div><div class="card">Last 12 months<b>${aud(total(recent, 'amount'))}</b></div><div class="card">Portfolio yield, last 12 months<b>${value ? (total(recent, 'amount') / value * 100).toFixed(2) + '%' : '–'}</b></div></div>` +
-    '<h3>By holding</h3>' + table(['Holding', 'All time', 'Last 12 months', 'Yield on current value'], rows) +
-    group('By financial year', x => financialYear(x.date)) + group('By account', x => x.account || 'No account') + group('By category', x => category(x.symbol));
+  $('dividends').innerHTML = `<div class="cards">${card('All dividends', money(total(d.income, 'amount')))}${card('Last 12 months', money(total(recent, 'amount')))}${card('Expected annual dividends', money(annual))}${card('Portfolio yield', value ? (annual / value * 100).toFixed(2) + '%' : '–')}</div>` +
+    columns('Dividends received, last 5 calendar years', years, [{ name: '', values: years.map(inYear) }], whole) +
+    table(['Year', 'Dividends', 'Change on last year'], years.map((y, i) => `<tr><td>${y}<td>${money(inYear(y))}<td>${change(inYear(y), i ? inYear(years[i - 1]) : null)}`)) +
+    columns('Dividends received, last 24 months', months.map(monthName), [{ name: '', values: months.map(inMonth) }], whole) +
+    table(['Month', 'Dividends', 'Change on last month', 'Change on a year earlier'], months.map((m, i) => `<tr><td>${monthName(m)}<td>${money(inMonth(m))}<td>${change(inMonth(m), i ? inMonth(months[i - 1]) : null)}<td>${change(inMonth(m), i >= 12 ? inMonth(months[i - 12]) : null)}`).reverse()) +
+    pivot('By investment account', 'Account', x => x.account || 'No account') + pivot('By investment category', 'Category', x => category(x.symbol)) + pivot('By currency', 'Currency', x => d.quotes[x.symbol].ccy) + pivot('By holding', 'Symbol', x => x.symbol) +
+    '<h3>Portfolio yield</h3>' + table(['Symbol', 'Units', 'Cost per unit', 'Price', 'Paid per unit, last 12 months', 'Your annual figure', 'Annual dividend', 'Yield on cost', 'Yield on value'], rows) +
+    '<p><small>Dividends already paid out inside a fund (growth options) are part of its price, not listed here.</small></p>';
 }
 function showRebalance(d) {
-  // Do not redraw while you are typing in one of these boxes.
-  if ($('rebalance').contains?.(document.activeElement)) return;
-  const targets = saved('targets', {}), extra = saved('newMoney', 0), value = total(d.priced, 'value'), after = value + extra;
+  if (busy('rebalance')) return;
+  const targets = saved('targets', {}), extra = saved('newMoney_' + cur, 0), sells = saved('allowSells', true), tickers = saved('tickers', {});
+  const value = total(d.priced, 'value'), after = value + extra;
   const names = [...new Set([...d.priced.map(h => category(h.symbol)), ...Object.keys(targets)])].sort();
-  const rows = names.map(name => {
-    const list = d.priced.filter(h => category(h.symbol) === name), v = total(list, 'value'), target = targets[name] || 0;
-    const move = after * target / 100 - v, top = list[0];
-    const unitValue = top ? top.value / top.units : 0;
-    return `<tr><td>${esc(name)}<td>${aud(v)}<td>${value ? (v / value * 100).toFixed(1) : 0}%<td><input class="short" type="number" min="0" max="100" step="any" data-target="${esc(name)}" value="${target}" aria-label="Target % for ${esc(name)}">%<td>${signed(move, (move < 0 ? 'Sell ' : 'Buy ') + aud(Math.abs(move)))}<td>${unitValue ? Math.round(Math.abs(move) / unitValue).toLocaleString('en-AU') + ' × ' + link(top.symbol) : '–'}`;
-  });
+  const now = Object.fromEntries(names.map(n => [n, total(d.priced.filter(h => category(h.symbol) === n), 'value')]));
+  const gap = n => after * (targets[n] || 0) / 100 - now[n];
+  // Without selling, new money is split across the categories that are short, in proportion to how short they are.
+  const short = names.reduce((s, n) => s + Math.max(0, extra >= 0 ? gap(n) : -gap(n)), 0);
+  const moveFor = n => sells ? gap(n) : short ? extra * Math.max(0, extra >= 0 ? gap(n) : -gap(n)) / short : 0;
   const sum = Object.values(targets).reduce((a, b) => a + b, 0), ready = Math.abs(sum - 100) < .01;
+  const rows = names.map(name => {
+    const list = d.priced.filter(h => category(h.symbol) === name), symbols = [...new Set(list.map(h => h.symbol))];
+    const pick = list.find(h => h.symbol === tickers[name]) || list[0], move = ready ? moveFor(name) : 0;
+    const unit = pick ? pick.price * conv(pick.ccy, d.rate) : 0;
+    const choose = symbols.length ? `<select data-ticker="${esc(name)}" aria-label="Holding to trade for ${esc(name)}">${symbols.map(s => `<option${s === pick.symbol ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>` : '–';
+    return `<tr><td>${esc(name)}<td>${money(now[name])}<td>${value ? (now[name] / value * 100).toFixed(1) : 0}%<td><input class="short" type="number" min="0" max="100" step="any" data-target="${esc(name)}" value="${targets[name] || 0}" aria-label="Target % for ${esc(name)}">%<td>${Math.abs(move) < .005 ? '–' : signed(move, (move < 0 ? 'Sell ' : 'Buy ') + money(Math.abs(move)))}<td>${choose}<td>${unit ? money(unit) : '–'}<td>${unit && move ? num(Math.abs(move) / unit, 1) : '–'}<td>${ready ? money(now[name] + move) : '–'}<td>${ready && after ? ((now[name] + move) / after * 100).toFixed(1) + '%' : '–'}`;
+  });
   const options = [...new Set(Object.values(CATEGORY).concat(Object.values(saved('categories', {})), 'Uncategorised'))];
-  $('rebalance').innerHTML = `<p>New money to invest (AUD) <input type="number" min="0" step="any" id="newMoney" value="${extra}"></p>` +
-    table(['Category', 'Value', 'Now', 'Target', 'To reach target', 'Roughly, in units of'], ready ? rows : rows.map(r => r.replace(/<td><span.*$/, '<td>–<td>–'))) +
+  $('rebalance').innerHTML = `<p><label>Money to add, or take out if negative (${cur}) <input type="number" step="any" id="newMoney" value="${extra}"></label> <label>Allow selling <select id="allowSells"><option value="yes">Yes</option><option value="no"${sells ? '' : ' selected'}>No</option></select></label></p>` +
+    table(['Category', 'Value now', 'Now %', 'Target', 'Trade', 'Holding', 'Price per unit', 'Units', 'Value after', 'After %'], rows,
+      `<tr><td>Total<td>${money(value)}<td>100%<td>${num(sum, 0)}%<td>${money(extra)}<td><td><td><td>${money(after)}<td>`) +
     `<p>${ready ? 'Targets add to 100%.' : `Targets add to ${num(sum, 0)}%. Make them 100% to see what to buy or sell.`} Targets and categories are saved in this browser only.</p>
     <h3>Categories</h3>` + table(['Symbol', 'Category'], [...new Set(d.held.map(h => h.symbol))].map(s =>
       `<tr><td>${link(s)}<td><input list="categoryList" data-category="${esc(s)}" value="${esc(category(s))}" aria-label="Category for ${esc(s)}">`)) +
     `<datalist id="categoryList">${options.map(o => `<option>${esc(o)}</option>`).join('')}</datalist>`;
 }
 function showPerformance(d) {
+  if (busy('performance')) return;
   const bench = saved('benchmark', 'VAS');
   const picker = `<p>Your benchmark (ASX code) <input id="benchmark" value="${esc(bench)}" size="8"></p>`;
-  if ($('performance').contains?.(document.activeElement)) return;
-  if (!d.months) return $('performance').innerHTML = picker + '<p>Price history is not available yet. Update the prices function in Supabase, then refresh.</p>';
+  if (!d.months?.length) return $('performance').innerHTML = picker + '<p>Price history is not available yet. Update the prices function in Supabase, then refresh.</p>';
   // All three lines start at 100 at the end of the first month.
-  const index = key => { let x = 100; return d.months.map((m, i) => { if (!i) return 100; if (m[key] == null) return x = null; return x == null ? null : (x *= 1 + m[key]); }); };
-  const p = v => v == null ? '–' : signed(v, (v * 100).toFixed(1) + '%');
-  $('performance').innerHTML = picker + lines(d.months.map(m => monthName(m.month)), [{ name: 'Your portfolio', values: index('ret') }, { name: 'S&P 500', values: index('sp500') }, { name: esc(bench), values: index('bench') }], v => v.toFixed(0)) +
-    table(['Month', 'End value', 'Money in or out', 'Your return', 'S&P 500', esc(bench)], d.months.slice().reverse().map(m =>
-      `<tr><td>${monthName(m.month)}<td>${m.value == null ? '–' : aud(m.value)}<td>${aud(m.flow)}<td>${p(m.ret)}<td>${p(m.sp500)}<td>${p(m.bench)}`)) +
+  const index = k => { let x = 100; return d.months.map((m, i) => { if (!i) return 100; if (m[k] == null) return x = null; return x == null ? null : (x *= 1 + m[k]); }); };
+  const labels = d.months.map(m => monthName(m.month)), scaled = k => d.months.map(m => m[k] == null ? null : m[k] * 100);
+  const optional = v => v == null ? '–' : money(v), onePlace = v => v.toFixed(1) + '%';
+  const compare = [{ name: 'Your portfolio', values: scaled('ret') }, { name: 'S&P 500', values: scaled('sp500') }, { name: esc(bench), values: scaled('bench') }];
+  $('performance').innerHTML = picker + '<h3>Monthly portfolio value</h3>' +
+    lines(labels, [{ name: 'Value', values: d.months.map(m => m.value) }], whole) +
+    columns('Change in portfolio value each month', labels, [{ name: 'Contributions', values: d.months.map(m => m.buys) }, { name: 'Withdrawals', values: d.months.map(m => -m.sells) }, { name: 'Investment returns', values: d.months.map(m => m.gain) }], whole, true) +
+    columns('Your portfolio return each month (money-weighted)', labels, [{ name: '', values: scaled('ret') }], onePlace) +
+    columns('Monthly return: your portfolio, S&P 500 and your benchmark', labels, compare, onePlace) +
+    '<h3>Indexed performance</h3>' + lines(labels, [{ name: 'Your portfolio', values: index('ret') }, { name: 'S&P 500', values: index('sp500') }, { name: esc(bench), values: index('bench') }], v => v.toFixed(0)) +
+    table(['Month', 'Starting value', 'Contributions', 'Withdrawals', 'Investment returns', 'Ending value', 'Dividends', 'Your return', 'S&P 500', esc(bench)], d.months.slice().reverse().map(m =>
+      `<tr><td>${monthName(m.month)}<td>${optional(m.start)}<td>${money(m.buys)}<td>${money(m.sells)}<td>${m.gain == null ? '–' : signed(m.gain)}<td>${optional(m.value)}<td>${money(m.divs)}<td>${percent(m.ret)}<td>${percent(m.sp500)}<td>${percent(m.bench)}`)) +
     '<p><small>Your return is money-weighted (modified Dietz) and includes dividends. The S&P 500 is its price change in US dollars, and your benchmark is its price change; neither includes dividends.</small></p>';
 }
 
@@ -275,10 +444,14 @@ async function fetchTrades() {
   return data.map(t => ({ ...t, qty: +t.qty, price: +t.price, fees: +t.fees }));
 }
 function render() {
-  view = calculate(trades, data, history_, today());
+  const accounts = [...new Set(trades.map(t => t.account))].sort(), picked = accounts.includes(saved('account', '')) ? saved('account', '') : '';
+  $('viewAccount').innerHTML = '<option value="">All accounts</option>' + accounts.map(a => `<option>${esc(a)}</option>`).join('');
+  $('viewAccount').value = picked;
+  $('currency').value = cur; $('curName').textContent = cur;
+  view = calculate(picked ? trades.filter(t => t.account === picked) : trades, data, history_, today());
   const value = total(view.priced, 'value'), cost = total(view.priced, 'cost'), missing = view.held.length - view.priced.length;
-  $('total').textContent = aud(value);
-  $('summary').innerHTML = `Unrealised gain ${signed(value - cost)} · Latest price change ${signed(total(view.priced, 'day'))} · Dividends ${aud(total(view.income, 'amount'))}`;
+  $('total').textContent = money(value);
+  $('summary').innerHTML = `Unrealised gain ${signed(value - cost)} · Latest price change ${signed(total(view.priced, 'day'))} · Dividends ${money(total(view.income, 'amount'))}`;
   $('status').textContent = `Updated ${new Date().toLocaleTimeString('en-AU')}` + (missing ? `. ${missing} holding(s) have no price and are left out of the totals.` : '');
   for (const show of [showDashboard, showHoldings, showRealised, showRebalance, showPerformance]) show(view);
   showDividends(view, today());
@@ -294,7 +467,7 @@ async function load() {
     trades = rows;
     fillLists();
     showTrades();
-    if (!trades.length) { fillAccounts(); $('total').textContent = aud(0); $('status').textContent = 'No trades yet. Add one on the Trade log tab.'; showTrades(); return; }
+    if (!trades.length) { fillAccounts(); $('total').textContent = money(0); $('status').textContent = 'No trades yet. Add one on the Trade log tab.'; showTrades(); return; }
     const symbols = [...new Set(trades.map(t => t.symbol))], benchmark = saved('benchmark', 'VAS');
     // Price history is large, so fetch it only when the symbols or benchmark change, or once an hour.
     const key = symbols.join() + benchmark + new Date().getHours();
@@ -435,8 +608,21 @@ $('rebalance').onchange = e => {
   const x = e.target;
   if (x.dataset.target) save('targets', { ...saved('targets', {}), [x.dataset.target]: +x.value || 0 });
   else if (x.dataset.category) save('categories', { ...saved('categories', {}), [x.dataset.category]: x.value.trim() });
-  else if (x.id === 'newMoney') save('newMoney', +x.value || 0);
+  else if (x.dataset.ticker) save('tickers', { ...saved('tickers', {}), [x.dataset.ticker]: x.value });
+  else if (x.id === 'allowSells') save('allowSells', x.value === 'yes');
+  else if (x.id === 'newMoney') save('newMoney_' + cur, +x.value || 0);
   x.blur(); render();
+};
+$('currency').onchange = () => { cur = $('currency').value; save('currency', cur); $('currency').blur?.(); if (data) render(); };
+$('viewAccount').onchange = () => { save('account', $('viewAccount').value); if (data) render(); };
+$('dashboard').onchange = e => { const k = e.target.dataset.range; if (k) { range[k] = e.target.value; e.target.blur(); render(); } };
+$('realised').onchange = e => { const k = e.target.dataset.sold; if (k) { sold[k] = e.target.value; e.target.blur(); render(); } };
+$('dividends').onchange = e => {
+  const s = e.target.dataset.dps;
+  if (!s) return;
+  const all = saved('dividendPerUnit', {});
+  if (e.target.value === '') delete all[s]; else all[s] = Math.max(0, +e.target.value || 0);
+  save('dividendPerUnit', all); e.target.blur(); render();
 };
 $('performance').onchange = e => {
   if (e.target.id !== 'benchmark') return;
