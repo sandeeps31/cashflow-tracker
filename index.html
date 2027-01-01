@@ -31,11 +31,12 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 <section id="dashboard"></section>
 <section id="allocations" hidden></section>
 <section id="goals" hidden>
-<nav id="goalTabs" aria-label="Goals"><button type="button" data-goal="au" aria-pressed="true">Aus stocks</button><button type="button" data-goal="in" aria-pressed="false">Indian stocks</button></nav>
+<nav id="goalTabs" aria-label="Goals"><button type="button" data-goal="au" aria-pressed="true">Australian stocks and ETFs</button><button type="button" data-goal="in" aria-pressed="false">Indian stocks &amp; Mutual funds</button></nav>
 <div id="goal-au">
 <div id="goalForm"></div>
 <h3>Add or change your strategy</h3>
 <form id="strategyForm"></form>
+<p id="goalPreview" role="status"></p>
 <h3>Long-term averages you can use</h3>
 <div id="goalRecommend"></div>
 <h3>Strategy history</h3>
@@ -570,17 +571,27 @@ function australianActuals(thisYear) {
 }
 // A strategy applies from its month until the next one starts. The earliest also covers any months before it.
 const strategyFor = (list, month) => list.filter(x => x.from <= month).pop() || list[0];
+const byDate = list => [...list].sort((x, y) => x.from.localeCompare(y.from));
+const ddmmyyyy = d => d.split('-').reverse().join('-');
+// The list as it would be with this strategy saved. Months before it stay as they were, even if it replaces the earliest one.
+function withStrategy(list, entry, first) {
+  let out = byDate(list);
+  const start = `${first}-01-01`;
+  if (out.length && entry.from.slice(0, 7) > start.slice(0, 7) && !out.some(s => s.from.slice(0, 7) < entry.from.slice(0, 7))) out = [{ ...out[0], from: start }, ...out];
+  return byDate([...out.filter(s => s.from.slice(0, 7) !== entry.from.slice(0, 7)), entry]);
+}
 const netAdded = s => s.contribution - (s.feeType === 'pct' ? s.contribution * s.fee / 100 : s.fee);
 // One row per calendar year. "Plan" only follows your strategies. "Forecast" uses actuals for finished years and compounds on from the last one.
 function projectGoal(g, actuals) {
-  const birth = +g.dob.slice(0, 4), list = [...g.strategies].sort((x, y) => x.from.localeCompare(y.from));
+  const birth = +g.dob.slice(0, 4), list = byDate(g.strategies);
   const last = Math.max(g.first + 10, birth + 65), rows = [];
-  let plan = actuals[g.first - 1]?.value ?? 0, forecast = plan;
+  const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
+  let plan = start, forecast = start;
   for (let year = g.first; year <= last && rows.length < 80; year++) {
     const opening = plan;
     let added = 0, ahead = forecast, s;
     for (let m = 1; m <= 12; m++) {
-      s = strategyFor(list, `${year}-${String(m).padStart(2, '0')}`);
+      s = strategyFor(list, `${year}-${String(m).padStart(2, '0')}-31`);
       const rate = Math.pow(1 + (s.growth + s.yield) / 100, 1 / 12) - 1, net = netAdded(s);
       plan = plan * (1 + rate) + net; ahead = ahead * (1 + rate) + net; added += net;
     }
@@ -593,13 +604,13 @@ function projectGoal(g, actuals) {
 }
 // Approximate long-term yearly averages in AUD, before tax and inflation.
 const LONG_RUN = { au: { growth: 3.9, yield: 4.4 }, intl: { growth: 7.0, yield: 1.6 } };
-let myGoal = {}, goalSaving = null;
+let myGoal = {}, goalSaving = null, draft = null;
 // Older versions kept a single set of figures in this browser; turn it into the first strategy.
 function goalData(stored) {
   const g = stored || saved('goalAu', {});
-  const strategies = g.strategies || (g.contribution || g.growth || g.yield ? [{ from: `${g.first || today().slice(0, 4)}-01`, contribution: +g.contribution || 0,
+  const strategies = g.strategies?.map(x => x.from.length === 7 ? { ...x, from: x.from + '-01' } : x) || (g.contribution || g.growth || g.yield ? [{ from: `${g.first || today().slice(0, 4)}-01-01`, contribution: +g.contribution || 0,
     fee: +g.fees || 0, feeType: 'amount', growth: +g.growth || 0, yield: +g.yield || 0, note: '' }] : []);
-  return { first: g.first || '', dob: g.dob || '', target: g.target || '', strategies };
+  return { first: g.first || '', dob: g.dob || '', target: g.target || '', start: g.start ?? '', strategies };
 }
 // Saved to your login, so the history is there on any device. The browser copy is a backup.
 function saveGoal() {
@@ -615,11 +626,13 @@ function saveGoal() {
 const cash = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
 function fillGoal() {
   const g = { ...myGoal, first: +myGoal.first || 0, target: +myGoal.target || 0 }, thisYear = +(view?.today || today()).slice(0, 4);
+  if (draft) g.strategies = withStrategy(g.strategies, draft, g.first || +today().slice(0, 4));
+  $('goalPreview').textContent = draft ? `Preview: the table below includes your unsaved changes from ${ddmmyyyy(draft.from)}. Press Save strategy to keep them, or Undo changes.` : '';
   if (g.first < 1990 || g.first > 2100 || !g.dob || !g.strategies.length)
-    return $('goalResults').innerHTML = '<p>Enter the first year and your date of birth, and save a strategy, to see the table.</p>';
+    return $('goalResults').innerHTML = '<p>Enter the first year, your date of birth and your strategy to see the table.</p>';
   const rows = projectGoal(g, australianActuals(thisYear));
   const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target) : null; return hit ? `${hit.year}, age ${hit.age}` : g.target > 0 ? 'Not by age 65' : '–'; };
-  const latest = strategyFor([...g.strategies].sort((x, y) => x.from.localeCompare(y.from)), '9999-12');
+  const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
   $('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('Target reached on plan', reach('planIncome'))}${card('Target reached from your actuals', reach('income'))}</div>` +
     table(['Year', 'Year no.', 'Age', 'Plan value', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind', 'Forecast', 'Income a month'], rows.map(r =>
@@ -639,23 +652,24 @@ function showHistory() {
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
   $('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
     table(['From', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Note', ''], list.map(s =>
-      `<tr><td>${esc(s.from)}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : '$' + s.fee}<td>${s.growth}%<td>${s.yield}%<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
+      `<tr><td>${esc(ddmmyyyy(s.from))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : '$' + s.fee}<td>${s.growth}%<td>${s.yield}%<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
 }
 // A new strategy starts from the latest one, so you only change what is different.
 function showStrategyForm() {
-  const s = [...myGoal.strategies].sort((x, y) => x.from.localeCompare(y.from)).pop() || {};
-  const from = myGoal.strategies.length ? today().slice(0, 7) : `${+myGoal.first || today().slice(0, 4)}-01`;
+  draft = null;
+  const s = byDate(myGoal.strategies).pop() || {};
+  const from = myGoal.strategies.length ? today() : `${+myGoal.first || today().slice(0, 4)}-01-01`;
   const num = (name, label, value) => `<label class="card">${label}<input type="number" name="${name}" min="0" step="any" value="${value ?? ''}" placeholder="0" required></label>`;
-  $('strategyForm').innerHTML = `<div class="cards"><label class="card">Starts from<input type="month" name="from" value="${from}" required></label>` +
+  $('strategyForm').innerHTML = `<div class="cards"><label class="card">Starts from<input type="date" name="from" value="${from}" required></label>` +
     num('contribution', 'Monthly contribution ($)', s.contribution) +
     `<label class="card">Monthly fees ($, or % of contribution)<input type="number" name="fee" min="0" step="any" value="${s.fee ?? 0}" required><select name="feeType" aria-label="Fee type"><option value="amount">$</option><option value="pct"${s.feeType === 'pct' ? ' selected' : ''}>%</option></select></label>` +
     num('growth', 'Capital growth (% a year)', s.growth) + num('yield', 'Dividend yield (% a year)', s.yield) +
-    '<label class="card">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button>';
+    '<label class="card">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button> <button type="button" data-undo>Undo changes</button>';
 }
 function showGoals() {
   if (!busy('goalForm')) {
     const field = (key, label, type, hint) => `<label class="card">${label}<input type="${type}" data-goalfield="${key}" value="${esc(myGoal[key] ?? '')}" placeholder="${hint}"${type === 'number' ? ' min="0" step="any"' : ''}></label>`;
-    $('goalForm').innerHTML = `<div class="cards">${field('first', 'First year', 'number', 'e.g. 2025')}${field('dob', 'Date of birth', 'date', '')}${field('target', 'Monthly target income ($)', 'number', '0')}</div>`;
+    $('goalForm').innerHTML = `<div class="cards">${field('first', 'First year', 'number', 'e.g. 2025')}${field('dob', 'Date of birth', 'date', '')}${field('start', 'Starting portfolio value ($)', 'number', '0')}${field('target', 'Monthly target income ($)', 'number', '0')}</div>`;
   }
   if (!$('strategyForm').innerHTML) showStrategyForm();
   $('goalRecommend').innerHTML = table(['Based on', 'Capital growth', 'Dividend yield', 'Total', ''], recommended().map(([name, r]) =>
@@ -919,17 +933,25 @@ $('goalForm').oninput = e => {
   fillGoal();
 };
 $('goalForm').onchange = e => { if (e.target.dataset.goalfield === 'first' && !myGoal.strategies.length) showStrategyForm(); };
+const readStrategy = () => {
+  const f = Object.fromEntries(new FormData($('strategyForm')));
+  return { from: f.from, contribution: +f.contribution || 0, fee: +f.fee || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, note: f.note.trim() };
+};
+// Typing only previews; nothing is kept until Save strategy.
+const previewStrategy = () => { const entry = readStrategy(); draft = entry.from ? entry : null; fillGoal(); };
+$('strategyForm').oninput = $('strategyForm').onchange = previewStrategy;
+$('strategyForm').onclick = e => { if (e.target.dataset.undo !== undefined) { showStrategyForm(); fillGoal(); } };
 $('strategyForm').onsubmit = e => {
   e.preventDefault();
-  const f = Object.fromEntries(new FormData(e.target));
-  const entry = { from: f.from, contribution: +f.contribution || 0, fee: +f.fee || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, note: f.note.trim() };
-  if (myGoal.strategies.some(s => s.from === entry.from) && !confirm(`Replace the strategy that starts ${entry.from}?`)) return;
-  myGoal = { ...myGoal, strategies: [...myGoal.strategies.filter(s => s.from !== entry.from), entry] };
+  const entry = readStrategy();
+  const same = myGoal.strategies.find(s => s.from.slice(0, 7) === entry.from.slice(0, 7));
+  if (same && !confirm(`Replace the strategy that starts ${ddmmyyyy(same.from)}?`)) return;
+  myGoal = { ...myGoal, strategies: withStrategy(myGoal.strategies, entry, +myGoal.first || +today().slice(0, 4)) };
   saveGoal(); showStrategyForm(); showHistory(); fillGoal();
 };
 $('goalHistory').onclick = e => {
   const from = e.target.dataset.unplan;
-  if (!from || !confirm(`Remove the strategy that starts ${from}? The plan for those months will change.`)) return;
+  if (!from || !confirm(`Remove the strategy that starts ${ddmmyyyy(from)}? The plan for those months will change.`)) return;
   myGoal = { ...myGoal, strategies: myGoal.strategies.filter(s => s.from !== from) };
   saveGoal(); showHistory(); fillGoal();
 };
@@ -939,7 +961,7 @@ $('goalRecommend').onclick = e => {
   const [growth, income] = use.split(',');
   $('strategyForm').elements.growth.value = growth;
   $('strategyForm').elements.yield.value = income;
-  $('goalNote').textContent = 'Filled into the strategy above. Press Save strategy to keep it.';
+  previewStrategy();
 };
 $('realised').onchange = e => { const k = e.target.dataset.sold; if (k) { sold[k] = e.target.value; e.target.blur(); render(); } };
 $('dividends').onchange = e => {
