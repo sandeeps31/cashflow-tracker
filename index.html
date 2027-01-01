@@ -20,7 +20,7 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
-.spark{width:110px;vertical-align:middle}.num{width:7em}.cards.four{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.cards.four .card{margin:0}.cards.four small{display:block}@media (max-width:900px){.cards.four{grid-template-columns:repeat(2,1fr)}}@media (max-width:500px){.cards.four{grid-template-columns:1fr}}tr.retire td{background:#f2c94c;color:#111;font-weight:700}tr.retire .up,tr.retire .down{color:#111}.tag{display:inline-block;margin-left:8px;font-size:.8em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.goalForm,.goalForm>.cards,.strategyForm,.strategyForm>.cards{display:contents}.goalGrid .card{margin:0;box-sizing:border-box}.goalForm label.card{order:1;flex:0 0 210px}.strategyForm label.card{order:4;flex:1 1 165px}.strategyForm label.note{order:2;flex:1 1 260px}.goalGrid::before,.goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}.goalGrid::after{order:5}.strategyForm button{order:6}@media (max-width:600px){.goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
+.spark{width:110px;vertical-align:middle}.num{width:7em}.cards.four{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cards.four .card{margin:0}.cards.four small{display:block}@media (max-width:900px){.cards.four{grid-template-columns:repeat(3,1fr)}}@media (max-width:500px){.cards.four{grid-template-columns:1fr}}tr.retire td{background:#f2c94c;color:#111;font-weight:700}tr.retire .up,tr.retire .down{color:#111}.tag{display:inline-block;margin-left:8px;font-size:.8em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.goalForm,.goalForm>.cards,.strategyForm,.strategyForm>.cards{display:contents}.goalGrid .card{margin:0;box-sizing:border-box}.goalForm label.card{order:1;flex:0 0 210px}.strategyForm label.card{order:4;flex:1 1 165px}.strategyForm label.note{order:2;flex:1 1 260px}.goalGrid::before,.goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}.goalGrid::after{order:5}.strategyForm button{order:6}@media (max-width:600px){.goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
@@ -591,13 +591,13 @@ function withStrategy(list, entry, first) {
   return byDate([...out.filter(s => s.from.slice(0, 7) !== entry.from.slice(0, 7)), entry]);
 }
 const netAdded = s => s.contribution - (s.feeType === 'pct' ? s.contribution * s.fee / 100 : s.fee);
-// One row per calendar year. "Plan" only follows your strategies. "Forecast" uses actuals for finished years and carries on from the last one.
+// One row per calendar year. A year-end market value, where there is one, replaces the planned figure.
 // Growth is worked out on the previous year's closing value, so the first year has none and money added earns nothing until the next year.
 function projectGoal(g, actuals) {
   const birth = +g.dob.slice(0, 4), list = byDate(g.strategies), swp = g.swp;
   const last = Math.max(g.first + 10, birth + (swp ? 90 : 75)), rows = [];
   const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
-  let plan = start, forecast = start, planRetired = false, forecastRetired = false;
+  let closing = null, planRetired = false;
   for (let year = g.first; year <= last && rows.length < 80; year++) {
     let added = 0, rate = 0, paid = 0, s;
     for (let m = 1; m <= 12; m++) {
@@ -614,21 +614,18 @@ function projectGoal(g, actuals) {
       const drawn = Math.min(costIn(year), balance + growth);
       return { balance: balance + growth - drawn, growth, added: 0, drawn };
     };
-    // Values are at the start of the year, so 31 December actuals belong to the following year.
-    const actual = actuals[year - 1]?.value ?? null;
-    const opening = plan, forecastOpening = actual ?? forecast;
+    // Values are at the start of the year. A 31 December market value, where there is one, replaces the calculated figure.
+    const actual = actuals[year - 1]?.value ?? null, expected = closing;
+    // Last year's withdrawal comes off an actual too. (A calculated closing figure already has it off.)
+    const opening = actual == null ? closing ?? start : Math.max(0, actual - (rows.at(-1)?.drawn || 0));
     // Retire at the start of the first year, up to age 75, where the portfolio covers that year's cost at the withdrawal rate.
-    const ready = balance => swp && swp.target > 0 && year > swp.now && year - birth <= 75 && balance >= costIn(year) / (swp.rate / 100);
-    const planRetires = !planRetired && ready(opening), forecastRetires = !forecastRetired && ready(forecastOpening);
-    const actualAdded = actuals[year]?.added;
-    const p = step(opening, planRetired || planRetires, actualAdded ?? added), f = step(forecastOpening, forecastRetired || forecastRetires, added);
-    plan = p.balance; forecast = f.balance;
-    rows.push({ needed: swp ? costIn(year) / (swp.rate / 100) : null, year, n: year - g.first, age: year - birth, plan: opening, planEnd: p.balance, added: p.added, growth: p.growth, actual,
-      forecast: forecastOpening, forecastEnd: f.balance, income: forecastOpening * paid, planIncome: opening * paid,
-      fromActual: actualAdded != null && !planRetired && !planRetires, drawn: p.drawn, forecastDrawn: f.drawn, planRetires, forecastRetires,
-      planRetired: planRetired || planRetires, forecastRetired: forecastRetired || forecastRetires });
-    planRetired ||= planRetires; forecastRetired ||= forecastRetires;
-    if (swp && year - birth >= 75 && !planRetired && !forecastRetired) break;
+    const planRetires = !planRetired && swp && swp.target > 0 && year > swp.now && year - birth <= 75 && opening >= costIn(year) / (swp.rate / 100);
+    planRetired ||= !!planRetires;
+    const p = step(opening, planRetired, added);
+    closing = p.balance;
+    rows.push({ needed: swp ? costIn(year) / (swp.rate / 100) : null, year, n: year - g.first, age: year - birth, plan: opening, planEnd: closing, expected, actual,
+      added: p.added, growth: p.growth, drawn: p.drawn, planIncome: opening * paid, planRetires: !!planRetires, planRetired });
+    if (swp && year - birth >= 75 && !planRetired) break;
   }
   return rows;
 }
@@ -686,36 +683,36 @@ function fillGoal() {
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
   const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target * 12) : null;
-  el('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire (on plan)', reach('planIncome'))}${card('Carrying on from your actuals', reach('income'))}</div>` +
-    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Added', 'Plan growth', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
-      `<tr${r === met ? ' class="retire"' : ''}><td>${r.year}${r === met ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}${r.fromActual ? '<span class="tag">actual</span>' : ''}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
-    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start each year with: last year\'s value + last year\'s added + plan growth. <b>Added</b> is what you really added in years marked actual, and your strategy\'s contributions in the others. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of the year before. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is that year\'s starting value × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the starting value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
+  el('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire', reach('planIncome'))}</div>` +
+    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind'], rows.map(r =>
+      `<tr${r === met ? ' class="retire"' : ''}><td>${r.year}${r === met ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null || r.expected == null ? '–' : signed(r.actual - r.expected, cash(r.actual - r.expected))}`)) +
+    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is their market value, shown under <b>Actuals</b>. Otherwise it is last year\'s value + plan added + plan growth. <b>Ahead or behind</b> is the actual value less what last year\'s row expected. <b>Actuals</b> are your ${cfg.holdings} holdings. <b>Plan growth</b> is that year\'s starting value × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the starting value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
 }
 // Retirement paid for by selling units: when you can start, and whether the money reaches age 90.
 function fillSwp(g, thisYear) {
   const latest = byDate(g.strategies).pop(), d = { ...SWP_DEFAULTS, ...latest };
   g.swp = { target: g.target, rate: d.wr || SWP_DEFAULTS.wr, inflation: d.inflation, after: d.after, now: thisYear };
   const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
-  const outcome = (retires, retired, balance) => {
-    const start = rows.find(r => r[retires]);
+  const outcome = () => {
+    const start = rows.find(r => r.planRetires);
     if (!start) return { when: g.target > 0 ? 'Not by age 75' : 'Enter a target', lasts: '–' };
-    const empty = rows.find(r => r[retired] && r[balance + 'End'] <= 0), end = rows.find(r => r.age === 90);
-    return { when: `Age ${start.age}, in ${start.year}`, lasts: empty ? `No, runs out at age ${empty.age}` : end ? `Yes, ${cash(end[balance])} left at 90` : 'Yes' };
+    const empty = rows.find(r => r.planRetired && r.planEnd <= 0), end = rows.find(r => r.age === 90);
+    return { when: `Age ${start.age}, in ${start.year}`, lasts: empty ? `No, runs out at age ${empty.age}` : end ? `Yes, ${cash(end.plan)} left at 90` : 'Yes' };
   };
   const at65 = rows.find(r => r.age === 65 && r.year >= thisYear);
   const affordable = at65 && cash(at65.plan * g.swp.rate / 100 / 12 / Math.pow(1 + g.swp.inflation / 100, at65.year - thisYear));
-  const onPlan = outcome('planRetires', 'planRetired', 'plan'), fromActuals = outcome('forecastRetires', 'forecastRetired', 'forecast');
+  const onPlan = outcome();
   const short = onPlan.when.startsWith('Not') && affordable ? `<p>No year is highlighted because your plan does not reach this target. Retiring at 65, it would pay about <b>${affordable} a month</b> in today's money.</p>` : '';
   // The real rupee amount in the year you retire; if that never happens, what would be needed at 65.
   const retireRow = rows.find(r => r.planRetires), today_ = g.target > 0 ? cash(g.target * 12 / (g.swp.rate / 100)) : '';
   const amountCard = retireRow ? `<div class="card">Portfolio at retirement, ${retireRow.year}<b>${cash(retireRow.plan)}</b><small>You need ${cash(retireRow.needed)} that year, which is ${today_} in today's money</small></div>`
     : g.target > 0 && at65 ? `<div class="card">Portfolio needed at 65, ${at65.year}<b>${cash(at65.needed)}</b><small>${today_} in today's money. Your plan reaches ${cash(at65.plan)}</small></div>` : card('Portfolio needed', '–');
-  const [answer, ...detail] = fromActuals.lasts.split(', ');
-  const lastsCard = `<div class="card">Money lasts to 90 (from actuals)<b>${answer}</b><small>${detail.join(', ')}</small></div>`;
-  $('goalResults' + cfg.suffix).innerHTML = `<div class="cards four">${amountCard}${card('You can retire (on plan)', onPlan.when)}${card('Retire, carrying on from your actuals', fromActuals.when)}${lastsCard}</div>${short}` +
-    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Added', 'Plan growth', 'Withdrawals', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
-      `<tr${r.planRetires ? ' class="retire"' : ''}><td>${r.year}${r.planRetires ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.added)}${r.fromActual ? '<span class="tag">actual</span>' : ''}<td>${cash(r.growth)}<td>${r.drawn ? cash(r.drawn) : '–'}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
-    `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Portfolio value</b> is what you start each year with: last year's value + last year's added + plan growth − withdrawals. <b>Added</b> is what you really added in years marked actual, and your strategy's contributions in the others. <b>Before retirement</b>, growth is that year's starting value × (capital growth + dividend yield), with none in the first year. <b>You can retire</b> at the start of the year highlighted in yellow: the first where the portfolio covers that year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of the year before, and <b>Forecast</b> carries on from the latest one. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
+  const [answer, ...detail] = onPlan.lasts.split(', ');
+  const lastsCard = `<div class="card">Money lasts to 90<b>${answer}</b><small>${detail.join(', ')}</small></div>`;
+  $('goalResults' + cfg.suffix).innerHTML = `<div class="cards four">${amountCard}${card('You can retire', onPlan.when)}${lastsCard}</div>${short}` +
+    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Plan added', 'Plan growth', 'Withdrawals', 'Actuals', 'Ahead or behind'], rows.map(r =>
+      `<tr${r.planRetires ? ' class="retire"' : ''}><td>${r.year}${r.planRetires ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.drawn ? cash(r.drawn) : '–'}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null || r.expected == null ? '–' : signed(r.actual - r.expected, cash(r.actual - r.expected))}`)) +
+    `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is their market value, shown under <b>Actuals</b>, less last year's withdrawals. Otherwise it is last year's value + plan added + plan growth − withdrawals. <b>Ahead or behind</b> is the actual value less what last year's row expected. <b>Before retirement</b>, growth is that year's starting value × (capital growth + dividend yield), with none in the first year. <b>You can retire</b> at the start of the year highlighted in yellow: the first where the portfolio covers that year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. <b>Actuals</b> are your ${cfg.holdings} holdings. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
 }
 function showHistory() {
   // The starting year and starting value are only asked for until your first strategy is saved.
