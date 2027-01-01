@@ -20,7 +20,7 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
-.spark{width:110px;vertical-align:middle}.num{width:7em}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
+.spark{width:110px;vertical-align:middle}.num{width:7em}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
@@ -30,6 +30,11 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 <p>Total market value (<span id="curName">INR</span>)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p></div>
 <section id="dashboard"></section>
 <section id="allocations" hidden></section>
+<section id="goals" hidden>
+<nav id="goalTabs" aria-label="Goals"><button type="button" data-goal="au" aria-pressed="true">Aus stocks</button><button type="button" data-goal="in" aria-pressed="false">Indian stocks</button></nav>
+<div id="goal-au"><div id="goalForm"></div><div id="goalResults"></div></div>
+<div id="goal-in" hidden><p>Indian stock goals are next. Tell me what you want to enter and see here.</p></div>
+</section>
 <section id="holdings" hidden>
 <div class="wrap"><table><thead><tr><th>Holding<th>Units<th>Price<th>Last change<th>Value<th>Cost<th>Gain<th>Gain %</tr></thead><tbody id="rows"></tbody><tfoot id="grand"></tfoot></table></div>
 <div id="detail"></div>
@@ -534,6 +539,72 @@ function showAllocations() {
   fillAllocations();
 }
 
+// ---------- Goals ----------
+// Year-end value and money added for your Australian (AUD) holdings, for every finished year. Always in AUD.
+function australianActuals(thisYear) {
+  if (!view?.hist) return {};
+  const list = trades.filter(t => view.quotes[t.symbol]?.ccy === 'AUD' && !view.quotes[t.symbol].error);
+  const shown = cur;
+  cur = 'AUD';
+  const months = monthly(list, view.quotes, view.rateOn, view.rate, view.hist, view.today);
+  cur = shown;
+  const out = {}, blank = () => ({ added: 0, divs: 0, value: null });
+  for (const m of months) {
+    const y = m.month.slice(0, 4);
+    if (+y >= thisYear) continue;
+    const a = out[y] ||= blank();
+    a.added += m.buys - m.sells; a.divs += m.divs; a.value = m.value;
+  }
+  return out;
+}
+// One row per calendar year. A finished year uses what really happened; other years compound monthly from the year before.
+function projectGoal(g, actuals) {
+  const birth = +g.dob.slice(0, 4), yearly = (g.growth + g.yield) / 100, monthlyRate = Math.pow(1 + yearly, 1 / 12) - 1;
+  const last = Math.max(g.first + 10, birth + g.until), rows = [];
+  let value = actuals[g.first - 1]?.value ?? 0;
+  for (let year = g.first; year <= last && rows.length < 80; year++) {
+    const opening = value, real = actuals[year]?.value != null ? actuals[year] : null;
+    let added = 0, growth = 0;
+    if (real) { value = real.value; added = real.added; growth = value - opening - added + real.divs; }
+    else {
+      for (let m = 0; m < 12; m++) { const net = g.contribution - g.fees; value = value * (1 + monthlyRate) + net; added += net; }
+      growth = value - opening - added;
+    }
+    rows.push({ year, n: year - g.first, age: year - birth, value, added, growth, actual: real ? real.value : null, income: value * g.yield / 100 / 12 });
+  }
+  return rows;
+}
+const GOAL_FIELDS = [
+  ['first', 'First year', 'number', 'e.g. 2025'], ['dob', 'Date of birth', 'date', ''],
+  ['contribution', 'Monthly contribution ($)', 'number', '0'], ['fees', 'Monthly fees ($)', 'number', '0'],
+  ['growth', 'Capital growth (% a year)', 'number', '0'], ['yield', 'Dividend yield (% a year)', 'number', '0'],
+  ['target', 'Monthly target income ($)', 'number', '0'], ['until', 'Show until age', 'number', '65'],
+];
+function goalInputs() {
+  const g = saved('goalAu', {});
+  return { first: +g.first || 0, dob: g.dob || '', contribution: +g.contribution || 0, fees: +g.fees || 0,
+    growth: +g.growth || 0, yield: +g.yield || 0, target: +g.target || 0, until: +g.until || 65 };
+}
+function fillGoal() {
+  const g = goalInputs(), thisYear = +(view?.today || today()).slice(0, 4);
+  if (g.first < 1990 || g.first > 2100 || !g.dob) return $('goalResults').innerHTML = '<p>Enter the first year and your date of birth to see the table.</p>';
+  const rows = projectGoal(g, australianActuals(thisYear));
+  const cash = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+  const hit = g.target > 0 ? rows.find(r => r.income >= g.target) : null;
+  const needed = g.target > 0 && g.yield > 0 ? cash(g.target * 12 / (g.yield / 100)) : '–';
+  $('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('Target reached', hit ? `${hit.year}, age ${hit.age}` : g.target > 0 ? 'Not in these years' : '–')}</div>` +
+    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Amount added', 'Growth (capital + dividends)', 'Actuals', 'Monthly dividend income'], rows.map(r =>
+      `<tr${hit && r.year === hit.year ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.value)}<td>${cash(r.added)}<td>${signed(r.growth, cash(r.growth))}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${cash(r.income)}`)) +
+    '<p><small>All amounts are in AUD. A finished year with actuals uses your Australian holdings at 31 December, and the next year compounds from it. Other years assume contributions less fees are added monthly and dividends are reinvested. Income is the portfolio value times the dividend yield, and is not adjusted for inflation or tax. Age is the age you turn that year. These are estimates, not promises. Saved in this browser only.</small></p>';
+}
+function showGoals() {
+  if (!busy('goalForm')) {
+    const g = saved('goalAu', {});
+    $('goalForm').innerHTML = `<div class="cards">${GOAL_FIELDS.map(([key, label, type, hint]) => `<label class="card">${label}<input type="${type}" data-goalfield="${key}" value="${esc(g[key] ?? '')}" placeholder="${hint}"${type === 'number' ? ' min="0" step="any"' : ''}></label>`).join('')}</div>`;
+  }
+  fillGoal();
+}
+
 // ---------- Loading ----------
 let trades = [], data = null, view = null, history_ = null, historyKey = '';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -552,7 +623,7 @@ function render() {
   $('total').textContent = money(value);
   $('summary').innerHTML = `Unrealised gain ${signed(value - cost)} · Latest price change ${signed(total(view.priced, 'day'))} · Dividends ${money(total(view.income, 'amount'))}`;
   $('status').textContent = `Updated ${new Date().toLocaleTimeString('en-AU')}` + (missing ? `. ${missing} holding(s) have no price and are left out of the totals.` : '');
-  for (const show of [showDashboard, showAllocations, showHoldings, showRealised, showRebalance, showPerformance]) show(view);
+  for (const show of [showDashboard, showAllocations, showGoals, showHoldings, showRealised, showRebalance, showPerformance]) show(view);
   showDividends(view, today());
   fillLists();
   showTrades();
@@ -627,7 +698,7 @@ async function insert(rows, form) {
   if (error) return alert('Not saved: ' + error.message);
   form.reset(); historyKey = ''; load();
 }
-const TABS = { dashboard: 'Dashboard', allocations: 'Allocations', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing', performance: 'Monthly performance' };
+const TABS = { dashboard: 'Dashboard', allocations: 'Allocations', goals: 'Goals', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing', performance: 'Monthly performance' };
 function tab(id) {
   for (const k of Object.keys(TABS)) $(k).hidden = k !== id;
   $('headline').hidden = id !== 'dashboard';
@@ -773,6 +844,18 @@ $('allocations').onclick = e => {
     target.parts = target.parts.filter(x => x[0] !== part);
   });
   redraw();
+};
+$('goalTabs').onclick = e => {
+  const pick = e.target.dataset.goal;
+  if (!pick) return;
+  for (const id of ['au', 'in']) $('goal-' + id).hidden = id !== pick;
+  for (const b of $('goalTabs').children) b.setAttribute('aria-pressed', b.dataset.goal === pick);
+};
+$('goalForm').oninput = e => {
+  const key = e.target.dataset.goalfield;
+  if (!key) return;
+  save('goalAu', { ...saved('goalAu', {}), [key]: e.target.value });
+  fillGoal();
 };
 $('realised').onchange = e => { const k = e.target.dataset.sold; if (k) { sold[k] = e.target.value; e.target.blur(); render(); } };
 $('dividends').onchange = e => {
