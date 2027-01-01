@@ -581,26 +581,25 @@ function withStrategy(list, entry, first) {
   return byDate([...out.filter(s => s.from.slice(0, 7) !== entry.from.slice(0, 7)), entry]);
 }
 const netAdded = s => s.contribution - (s.feeType === 'pct' ? s.contribution * s.fee / 100 : s.fee);
-// One row per calendar year. "Plan" only follows your strategies. "Forecast" uses actuals for finished years and compounds on from the last one.
+// One row per calendar year. "Plan" only follows your strategies. "Forecast" uses actuals for finished years and carries on from the last one.
+// Growth is worked out on the previous year's closing value, so the first year has none and money added earns nothing until the next year.
 function projectGoal(g, actuals) {
   const birth = +g.dob.slice(0, 4), list = byDate(g.strategies);
   const last = Math.max(g.first + 10, birth + 65), rows = [];
   const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
   let plan = start, forecast = start;
-  const short = () => g.target > 0 && !rows.some(r => r.planIncome >= g.target);
-  // Runs to age 65, or further (up to 100) until planned dividends meet the target.
-  for (let year = g.first; (year <= last || (short() && year <= birth + 100)) && rows.length < 100; year++) {
-    const opening = plan;
-    let added = 0, ahead = forecast, s;
+  for (let year = g.first; year <= last && rows.length < 80; year++) {
+    let added = 0, rate = 0, s;
     for (let m = 1; m <= 12; m++) {
       s = strategyFor(list, `${year}-${String(m).padStart(2, '0')}-31`);
-      const rate = Math.pow(1 + (s.growth + s.yield) / 100, 1 / 12) - 1, net = netAdded(s);
-      plan = plan * (1 + rate) + net; ahead = ahead * (1 + rate) + net; added += net;
+      added += netAdded(s); rate += (s.growth + s.yield) / 100 / 12;
     }
-    const actual = actuals[year]?.value ?? null;
-    forecast = actual ?? ahead;
-    rows.push({ year, n: year - g.first, age: year - birth, plan, added, growth: plan - opening - added, actual,
-      forecast, income: forecast * s.yield / 100 / 12, planIncome: plan * s.yield / 100 / 12 });
+    if (year === g.first) rate = 0;
+    const growth = plan * rate, actual = actuals[year]?.value ?? null;
+    plan += added + growth;
+    forecast = actual ?? forecast * (1 + rate) + added;
+    rows.push({ year, n: year - g.first, age: year - birth, plan, added, growth, actual,
+      forecast, income: forecast * s.yield / 100, planIncome: plan * s.yield / 100 });
   }
   return rows;
 }
@@ -648,14 +647,14 @@ function fillGoal() {
   if (g.first < 1990 || g.first > 2100 || !g.dob || !g.strategies.length)
     return $('goalResults').innerHTML = '<p>Enter the first year, your date of birth and your strategy to see the table.</p>';
   const rows = projectGoal(g, australianActuals(thisYear));
-  const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 65' : 'Enter a target'; };
+  const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target * 12) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 65' : 'Enter a target'; };
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
-  const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target) : null;
+  const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target * 12) : null;
   $('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire (on plan)', reach('planIncome'))}${card('Carrying on from your actuals', reach('income'))}</div>` +
-    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends a month (% of target)', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
-      `<tr${r === met ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}${g.target > 0 ? ` (${Math.floor(r.planIncome / g.target * 100)}%)` : ''}<td>${cash(r.added)}<td>${signed(r.growth, cash(r.growth))}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
-    '<p><small>All amounts are in AUD. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your Australian holdings at 31 December. <b>Forecast</b> uses actuals where there are any and compounds on from the latest one. <b>Dividends a month</b> are the portfolio value × dividend yield ÷ 12; the highlighted year is the first to meet your target. Contributions less fees are added monthly and dividends are reinvested. Income is not adjusted for inflation or tax. These are estimates, not promises.</small></p>';
+    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
+      `<tr${r === met ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
+    '<p><small>All amounts are in AUD. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your Australian holdings at 31 December. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is the previous year\'s value × (capital growth + dividend yield), so the first year has none. <b>Dividends</b> are a year\'s worth: portfolio value × dividend yield. The highlighted year is the first where they reach 12 times your monthly target. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>';
 }
 function recommended() {
   const parts = categoriesOf(saved('allocation', {})).find(c => c.id === 'au')?.parts || [];
