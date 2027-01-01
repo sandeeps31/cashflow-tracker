@@ -607,9 +607,11 @@ function projectGoal(g, actuals) {
     if (year === g.first) rate = paid = 0;
     // What the target, given in today's money, costs for a year once prices have risen.
     const costIn = y => swp.target * 12 * Math.pow(1 + swp.inflation / 100, y - swp.now);
+    const base = rows.length ? rows.at(-1).plan + rows.at(-1).added : 0;
     // One year for one balance: still saving, or retired and drawing it down.
     const step = (balance, retired, adding) => {
-      const growth = balance * (retired ? swp.after / 100 : rate);
+      // Still saving: growth is on last year's value plus what the plan added that year.
+      const growth = retired ? balance * swp.after / 100 : base * rate;
       if (!retired) return { balance: balance + adding + growth, growth, added: adding, drawn: 0 };
       const drawn = Math.min(costIn(year), balance + growth);
       return { balance: balance + growth - drawn, growth, added: 0, drawn };
@@ -624,7 +626,7 @@ function projectGoal(g, actuals) {
     const p = step(opening, planRetired, added);
     closing = p.balance;
     rows.push({ needed: swp ? costIn(year) / (swp.rate / 100) : null, year, n: year - g.first, age: year - birth, plan: opening, planEnd: closing, expected, actual,
-      added: p.added, growth: p.growth, drawn: p.drawn, planIncome: opening * paid, planRetires: !!planRetires, planRetired });
+      added: p.added, growth: p.growth, drawn: p.drawn, planIncome: base * paid, planRetires: !!planRetires, planRetired });
     if (swp && year - birth >= 75 && !planRetired) break;
   }
   return rows;
@@ -686,7 +688,7 @@ function fillGoal() {
   el('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire', reach('planIncome'))}</div>` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind'], rows.map(r =>
       `<tr${r === met ? ' class="retire"' : ''}><td>${r.year}${r === met ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null || r.expected == null ? '–' : signed(r.actual - r.expected, cash(r.actual - r.expected))}`)) +
-    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is their market value, shown under <b>Actuals</b>. Otherwise it is last year\'s value + plan added + plan growth. <b>Ahead or behind</b> is the actual value less what last year\'s row expected. <b>Actuals</b> are your ${cfg.holdings} holdings. <b>Plan growth</b> is that year\'s starting value × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the starting value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
+    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is their market value, shown under <b>Actuals</b>. Otherwise it is last year\'s value + plan added + plan growth. <b>Ahead or behind</b> is the actual value less what last year\'s row expected. <b>Actuals</b> are your ${cfg.holdings} holdings. <b>Plan growth</b> is (last year\'s portfolio value + last year\'s plan added) × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the same amount × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
 }
 // Retirement paid for by selling units: when you can start, and whether the money reaches age 90.
 function fillSwp(g, thisYear) {
@@ -712,7 +714,7 @@ function fillSwp(g, thisYear) {
   $('goalResults' + cfg.suffix).innerHTML = `<div class="cards four">${amountCard}${card('You can retire', onPlan.when)}${lastsCard}</div>${short}` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Plan added', 'Plan growth', 'Withdrawals', 'Actuals', 'Ahead or behind'], rows.map(r =>
       `<tr${r.planRetires ? ' class="retire"' : ''}><td>${r.year}${r.planRetires ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.drawn ? cash(r.drawn) : '–'}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null || r.expected == null ? '–' : signed(r.actual - r.expected, cash(r.actual - r.expected))}`)) +
-    `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is their market value, shown under <b>Actuals</b>, less last year's withdrawals. Otherwise it is last year's value + plan added + plan growth − withdrawals. <b>Ahead or behind</b> is the actual value less what last year's row expected. <b>Before retirement</b>, growth is that year's starting value × (capital growth + dividend yield), with none in the first year. <b>You can retire</b> at the start of the year highlighted in yellow: the first where the portfolio covers that year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. <b>Actuals</b> are your ${cfg.holdings} holdings. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
+    `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is their market value, shown under <b>Actuals</b>, less last year's withdrawals. Otherwise it is last year's value + plan added + plan growth − withdrawals. <b>Ahead or behind</b> is the actual value less what last year's row expected. <b>Before retirement</b>, growth is (last year's portfolio value + last year's plan added) × (capital growth + dividend yield), with none in the first year. <b>You can retire</b> at the start of the year highlighted in yellow: the first where the portfolio covers that year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. <b>Actuals</b> are your ${cfg.holdings} holdings. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
 }
 function showHistory() {
   // The starting year and starting value are only asked for until your first strategy is saved.
