@@ -20,7 +20,7 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
-.spark{width:110px;vertical-align:middle}.num{width:7em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}#goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}#goalForm,#goalForm>.cards,#strategyForm,#strategyForm>.cards{display:contents}#goalGrid .card{margin:0;box-sizing:border-box}#goalForm label.card{order:1;flex:0 0 210px}#strategyForm label.card{order:4;flex:1 1 165px}#strategyForm label.note{order:2;flex:1 1 260px}#goalGrid::before,#goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}#goalGrid::after{order:5}#strategyForm button{order:6}@media (max-width:600px){#goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
+.spark{width:110px;vertical-align:middle}.num{width:7em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.goalForm,.goalForm>.cards,.strategyForm,.strategyForm>.cards{display:contents}.goalGrid .card{margin:0;box-sizing:border-box}.goalForm label.card{order:1;flex:0 0 210px}.strategyForm label.card{order:4;flex:1 1 165px}.strategyForm label.note{order:2;flex:1 1 260px}.goalGrid::before,.goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}.goalGrid::after{order:5}.strategyForm button{order:6}@media (max-width:600px){.goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
@@ -34,7 +34,7 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 <nav id="goalTabs" aria-label="Goals"><button type="button" data-goal="au" aria-pressed="true">Australian stocks and ETFs</button><button type="button" data-goal="in" aria-pressed="false">Indian stocks &amp; Mutual funds</button></nav>
 <div id="goal-au">
 <h3>Add or change your strategy</h3>
-<div id="goalGrid"><div id="goalForm"></div><form id="strategyForm"></form></div>
+<div class="goalGrid"><div id="goalForm" class="goalForm"></div><form id="strategyForm" class="strategyForm"></form></div>
 <p id="goalPreview" role="status"></p>
 <h3>Long-term averages you can use</h3>
 <div id="goalRecommend"></div>
@@ -44,7 +44,18 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 <h3>Plan against actuals</h3>
 <div id="goalResults"></div>
 </div>
-<div id="goal-in" hidden><p>Indian stock goals are next. Tell me what you want to enter and see here.</p></div>
+<div id="goal-in" hidden>
+<h3>Add or change your strategy</h3>
+<div class="goalGrid"><div id="goalFormIn" class="goalForm"></div><form id="strategyFormIn" class="strategyForm"></form></div>
+<p id="goalPreviewIn" role="status"></p>
+<h3>Long-term averages you can use</h3>
+<div id="goalRecommendIn"></div>
+<h3>Strategy history</h3>
+<div id="goalHistoryIn"></div>
+<p id="goalNoteIn" role="status"></p>
+<h3>Plan against actuals</h3>
+<div id="goalResultsIn"></div>
+</div>
 </section>
 <section id="holdings" hidden>
 <div class="wrap"><table><thead><tr><th>Holding<th>Units<th>Price<th>Last change<th>Value<th>Cost<th>Gain<th>Gain %</tr></thead><tbody id="rows"></tbody><tfoot id="grand"></tfoot></table></div>
@@ -551,12 +562,12 @@ function showAllocations() {
 }
 
 // ---------- Goals ----------
-// Year-end value and money added for your Australian (AUD) holdings, for every finished year. Always in AUD.
-function australianActuals(thisYear) {
+// Year-end value and money added for your holdings in one currency (AUD or INR), for every finished year.
+function yearActuals(ccy, thisYear) {
   if (!view?.hist) return {};
-  const list = trades.filter(t => view.quotes[t.symbol]?.ccy === 'AUD' && !view.quotes[t.symbol].error);
+  const list = trades.filter(t => view.quotes[t.symbol]?.ccy === ccy && !view.quotes[t.symbol].error);
   const shown = cur;
-  cur = 'AUD';
+  cur = ccy;
   const months = monthly(list, view.quotes, view.rateOn, view.rate, view.hist, view.today);
   cur = shown;
   const out = {}, blank = () => ({ added: 0, divs: 0, value: null });
@@ -602,12 +613,14 @@ function projectGoal(g, actuals) {
   }
   return rows;
 }
-// Approximate long-term yearly averages in AUD, before tax and inflation.
-const LONG_RUN = { au: { growth: 3.9, yield: 4.4 }, intl: { growth: 7.0, yield: 1.6 } };
+const plainNumber = text => String(text ?? '').replace(/[^0-9.]/g, '');
+// One goals page. The Australian and Indian tabs each get their own, with their own figures and history.
+function makeGoal(cfg) {
+const el = id => $(id + cfg.suffix);
 let myGoal = {}, goalSaving = null, draft = null;
 // Older versions kept a single set of figures in this browser; turn it into the first strategy.
 function goalData(stored) {
-  const g = stored || saved('goalAu', {});
+  const g = stored || saved(cfg.key, {});
   const strategies = g.strategies?.map(x => x.from.length === 7 ? { ...x, from: x.from + '-01' } : x) || (g.contribution || g.growth || g.yield ? [{ from: `${g.first || today().slice(0, 4)}-01-01`, contribution: +g.contribution || 0,
     fee: +g.fees || 0, feeType: 'amount', growth: +g.growth || 0, yield: +g.yield || 0, note: '' }] : []);
   // Strategies saved before the target was recorded with them take the target you had then.
@@ -615,22 +628,21 @@ function goalData(stored) {
 }
 // Saved to your login, so the history is there on any device. The browser copy is a backup.
 function saveGoal() {
-  save('goalAu', myGoal);
+  save(cfg.key, myGoal);
   clearTimeout(goalSaving);
   goalSaving = setTimeout(async () => {
     try {
-      const { error } = await db.auth.updateUser({ data: { goalAu: myGoal } });
-      $('goalNote').textContent = error ? 'Saved in this browser, but not to your login: ' + error.message : 'Saved to your login.';
-    } catch (e) { $('goalNote').textContent = 'Saved in this browser, but not to your login: ' + e.message; }
+      const { error } = await db.auth.updateUser({ data: { [cfg.key]: myGoal } });
+      el('goalNote').textContent = error ? 'Saved in this browser, but not to your login: ' + error.message : 'Saved to your login.';
+    } catch (e) { el('goalNote').textContent = 'Saved in this browser, but not to your login: ' + e.message; }
   }, 800);
 }
-const cash = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+const cash = n => n.toLocaleString(cfg.locale, { style: 'currency', currency: cfg.ccy, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
 // Money boxes show $ and thousands commas; the stored figure is the plain number.
-const plainNumber = text => String(text ?? '').replace(/[^0-9.]/g, '');
 function moneyText(text) {
   const [whole, ...rest] = plainNumber(text).split('.');
   if (!whole && !rest.length) return '';
-  return '$' + (+whole).toLocaleString('en-AU') + (rest.length ? '.' + rest.join('').slice(0, 2) : '');
+  return cfg.sign + (+whole).toLocaleString(cfg.locale) + (rest.length ? '.' + rest.join('').slice(0, 2) : '');
 }
 // Reformat while typing, keeping the cursor after the same digit.
 function formatMoney(box) {
@@ -643,39 +655,30 @@ function formatMoney(box) {
 function fillGoal() {
   const g = { ...myGoal, first: +myGoal.first || 0 }, thisYear = +(view?.today || today()).slice(0, 4);
   if (draft) g.strategies = withStrategy(g.strategies, draft, g.first || +today().slice(0, 4));
-  $('goalPreview').textContent = draft ? `Preview: the table below includes your unsaved changes from ${ddmmyyyy(draft.from)}. Press Save strategy to keep them, or Undo changes.` : '';
+  el('goalPreview').textContent = draft ? `Preview: the table below includes your unsaved changes from ${ddmmyyyy(draft.from)}. Press Save strategy to keep them, or Undo changes.` : '';
   if (g.first < 1990 || g.first > 2100 || !g.dob || !g.strategies.length)
-    return $('goalResults').innerHTML = '<p>Enter the starting year, your date of birth and your strategy to see the table.</p>';
+    return el('goalResults').innerHTML = '<p>Enter the starting year, your date of birth and your strategy to see the table.</p>';
   g.target = byDate(g.strategies).pop().target || 0;  // retirement is checked against your latest target
-  const rows = projectGoal(g, australianActuals(thisYear));
+  const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
   const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target * 12) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 75' : 'Enter a target'; };
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
   const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target * 12) : null;
-  $('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire (on plan)', reach('planIncome'))}${card('Carrying on from your actuals', reach('income'))}</div>` +
+  el('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire (on plan)', reach('planIncome'))}${card('Carrying on from your actuals', reach('income'))}</div>` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
       `<tr${r === met ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
-    '<p><small>All amounts are in AUD. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your Australian holdings at 31 December. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is the previous year\'s value × (capital growth + dividend yield), so the first year has none. <b>Dividends</b> are the previous year\'s value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>';
-}
-function recommended() {
-  const parts = categoriesOf(saved('allocation', {})).find(c => c.id === 'au')?.parts || [];
-  const share = name => +(parts.find(p => String(p[1]).trim().toUpperCase() === name)?.[2]) || 0;
-  let vas = share('VAS'), vgs = share('VGS');
-  if (!(vas + vgs)) { vas = 30; vgs = 70; }
-  const mix = key => Math.round((LONG_RUN.au[key] * vas + LONG_RUN.intl[key] * vgs) / (vas + vgs) * 10) / 10;
-  return [['Australian shares (like VAS)', LONG_RUN.au], ['International shares (like VGS)', LONG_RUN.intl],
-    [`Your mix: ${Math.round(vas / (vas + vgs) * 100)}% VAS, ${Math.round(vgs / (vas + vgs) * 100)}% VGS`, { growth: mix('growth'), yield: mix('yield') }]];
+    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is the previous year\'s value × (capital growth + dividend yield), so the first year has none. <b>Dividends</b> are the previous year\'s value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
 }
 function showHistory() {
   // The starting year and starting value are only asked for until your first strategy is saved.
   for (const key of ['first', 'start']) {
-    const box = $('goalForm').querySelector?.(`[data-goalfield="${key}"]`)?.closest('label');
+    const box = el('goalForm').querySelector?.(`[data-goalfield="${key}"]`)?.closest('label');
     if (box) box.style.display = myGoal.strategies.length && myGoal.first ? 'none' : '';
   }
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
-  $('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
+  el('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
     table(['From', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', 'Note', ''], list.map(s =>
-      `<tr><td>${esc(ddmmyyyy(s.from))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || '$0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
+      `<tr><td>${esc(ddmmyyyy(s.from))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
 }
 // A new strategy starts from the latest one, so you only change what is different.
 function showStrategyForm() {
@@ -683,27 +686,115 @@ function showStrategyForm() {
   const s = byDate(myGoal.strategies).pop() || {};
   const from = myGoal.strategies.length ? today() : `${+myGoal.first || today().slice(0, 4)}-01-01`;
   const num = (name, label, value) => `<label class="card">${label}<input type="number" name="${name}" min="0" step="any" value="${value ?? ''}" placeholder="0" required></label>`;
-  const money = (name, value, isMoney = true) => `<input type="text" inputmode="decimal" name="${name}"${isMoney ? ' data-money' : ''} value="${isMoney ? moneyText(value) : value}" placeholder="${isMoney ? '$0' : '0'}" required>`;
-  $('strategyForm').innerHTML = `<div class="cards"><label class="card">Starts from<input type="date" name="from" value="${from}" required></label>` +
-    `<label class="card">Monthly contribution${money('contribution', s.contribution)}</label>` +
-    `<label class="card">Monthly fees ($, or % of contribution)${money('fee', s.fee ?? 0, s.feeType !== 'pct')}<select name="feeType" aria-label="Fee type"><option value="amount">$</option><option value="pct"${s.feeType === 'pct' ? ' selected' : ''}>%</option></select></label>` +
+  const money = (name, value, isMoney = true, must = false) => `<input type="text" inputmode="decimal" name="${name}"${isMoney ? ' data-money' : ''} value="${isMoney ? moneyText(value) : value}" placeholder="${isMoney ? cfg.sign + '0' : '0'}"${must ? ' required' : ''}>`;
+  el('strategyForm').innerHTML = `<div class="cards"><label class="card">Starts from<input type="date" name="from" value="${from}" required></label>` +
+    `<label class="card">Monthly contribution${money('contribution', s.contribution || '', true, true)}</label>` +
+    `<label class="card">Monthly fees (${cfg.sign}, or % of contribution)${money('fee', s.fee || '', s.feeType !== 'pct')}<select name="feeType" aria-label="Fee type"><option value="amount">${cfg.sign}</option><option value="pct"${s.feeType === 'pct' ? ' selected' : ''}>%</option></select></label>` +
     num('growth', 'Capital growth (% a year)', s.growth) + num('yield', 'Dividend yield (% a year)', s.yield) +
-    `<label class="card">Target monthly income${money('target', s.target ?? 0)}</label>` +
+    `<label class="card">Target monthly income${money('target', s.target || '')}</label>` +
     '<label class="card note">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button> <button type="button" data-undo>Undo changes</button>';
 }
 function showGoals() {
-  if (!busy('goalForm')) {
+  if (!busy('goalForm' + cfg.suffix)) {
     const field = (key, label, type, hint) => `<label class="card">${label}<input type="${type === 'money' ? 'text" inputmode="decimal" data-money="' : type}" data-goalfield="${key}" value="${esc(type === 'money' ? moneyText(myGoal[key]) : myGoal[key] ?? '')}" placeholder="${hint}"${type === 'number' ? ' min="0" step="any"' : ''}></label>`;
-    $('goalForm').innerHTML = `<div class="cards">${field('first', 'Starting year', 'number', 'e.g. 2025')}${field('dob', 'Date of birth', 'date', '')}${field('start', 'Starting portfolio value', 'money', '$0')}</div>`;
+    el('goalForm').innerHTML = `<div class="cards">${field('first', 'Starting year', 'number', 'e.g. 2025')}${field('dob', 'Date of birth', 'date', '')}${field('start', 'Starting portfolio value', 'money', cfg.sign + '0')}</div>`;
   }
-  if (!$('strategyForm').innerHTML) showStrategyForm();
-  $('goalRecommend').innerHTML = table(['Based on', 'Capital growth', 'Dividend yield', 'Total', ''], recommended().map(([name, r]) =>
+  if (!el('strategyForm').innerHTML) showStrategyForm();
+  el('goalRecommend').innerHTML = table(['Based on', 'Capital growth', 'Dividend yield', 'Total', ''], cfg.recommended().map(([name, r]) =>
     `<tr><td>${esc(name)}<td>${r.growth}%<td>${r.yield}%<td>${Math.round((r.growth + r.yield) * 10) / 10}%<td><button type="button" data-use="${r.growth},${r.yield}">Use these</button>`)) +
-    '<p><small>Approximate yearly averages in AUD, before tax, fees and inflation. Australian: S&P/ASX 200 over about 25 years. International: about 30 years of total return, split using today\'s dividend yield, so the split is an estimate. The past does not predict the future, and you may prefer lower figures.</small></p>';
+    `<p><small>${cfg.note}</small></p>`;
   showHistory();
   fillGoal();
 }
 
+el('goalForm').oninput = e => {
+  const key = e.target.dataset.goalfield;
+  if (!key) return;
+  const isMoney = e.target.dataset.money !== undefined;
+  if (isMoney) formatMoney(e.target);
+  myGoal = { ...myGoal, [key]: isMoney ? plainNumber(e.target.value) : e.target.value };
+  saveGoal();
+  fillGoal();
+};
+el('goalForm').onchange = e => { if (e.target.dataset.goalfield === 'first' && !myGoal.strategies.length) showStrategyForm(); };
+const readStrategy = () => {
+  const f = Object.fromEntries(new FormData(el('strategyForm')));
+  return { from: f.from, contribution: +plainNumber(f.contribution) || 0, fee: +plainNumber(f.fee) || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, target: +plainNumber(f.target) || 0, note: f.note.trim() };
+};
+// Typing only previews; nothing is kept until Save strategy.
+const previewStrategy = () => { const entry = readStrategy(); draft = entry.from ? entry : null; fillGoal(); };
+el('strategyForm').oninput = el('strategyForm').onchange = e => {
+  const { fee, feeType } = el('strategyForm').elements;
+  if (e.target === feeType) { // $ and % boxes are shown differently
+    const isMoney = feeType.value === 'amount';
+    fee.toggleAttribute('data-money', isMoney);
+    fee.value = isMoney ? moneyText(fee.value) : plainNumber(fee.value);
+  } else if (e.target.dataset.money !== undefined) formatMoney(e.target);
+  previewStrategy();
+};
+el('strategyForm').onclick = e => { if (e.target.dataset.undo !== undefined) { showStrategyForm(); fillGoal(); } };
+el('strategyForm').onsubmit = e => {
+  e.preventDefault();
+  const entry = readStrategy();
+  const same = myGoal.strategies.find(s => s.from.slice(0, 7) === entry.from.slice(0, 7));
+  if (same && !confirm(`Replace the strategy that starts ${ddmmyyyy(same.from)}?`)) return;
+  myGoal = { ...myGoal, strategies: withStrategy(myGoal.strategies, entry, +myGoal.first || +today().slice(0, 4)) };
+  saveGoal(); showStrategyForm(); showHistory(); fillGoal();
+};
+el('goalHistory').onclick = e => {
+  const from = e.target.dataset.unplan;
+  if (!from || !confirm(`Remove the strategy that starts ${ddmmyyyy(from)}? The plan for those months will change.`)) return;
+  myGoal = { ...myGoal, strategies: myGoal.strategies.filter(s => s.from !== from) };
+  saveGoal(); showHistory(); fillGoal();
+};
+el('goalRecommend').onclick = e => {
+  const use = e.target.dataset.use;
+  if (!use) return;
+  const [growth, income] = use.split(',');
+  el('strategyForm').elements.growth.value = growth;
+  el('strategyForm').elements.yield.value = income;
+  previewStrategy();
+};
+
+return {
+  show: showGoals,
+  // Called at sign in. A date of birth entered on the other tab is carried across.
+  load(meta, dob) { myGoal = goalData(meta?.[cfg.key]); myGoal.dob ||= dob || ''; el('strategyForm').innerHTML = ''; return myGoal.dob; },
+};
+}
+const allocationParts = id => categoriesOf(saved('allocation', {})).find(c => c.id === id)?.parts || [];
+const blend = (rows) => {
+  const total = rows.reduce((t, [, w]) => t + w, 0);
+  const mix = key => Math.round(rows.reduce((t, [r, w]) => t + r[key] * w, 0) / total * 10) / 10;
+  return { growth: mix('growth'), yield: mix('yield') };
+};
+// Approximate long-term yearly averages, before tax and inflation.
+const auGoal = makeGoal({
+  key: 'goalAu', suffix: '', ccy: 'AUD', locale: 'en-AU', sign: '$', holdings: 'Australian',
+  note: "Approximate yearly averages in AUD, before tax, fees and inflation. Australian: S&amp;P/ASX 200 over about 25 years. International: about 30 years of total return, split using today's dividend yield, so the split is an estimate. The past does not predict the future, and you may prefer lower figures.",
+  recommended() {
+    const au = { growth: 3.9, yield: 4.4 }, intl = { growth: 7.0, yield: 1.6 }, parts = allocationParts('au');
+    const share = name => +(parts.find(p => String(p[1]).trim().toUpperCase() === name)?.[2]) || 0;
+    let vas = share('VAS'), vgs = share('VGS');
+    if (!(vas + vgs)) { vas = 30; vgs = 70; }
+    return [['Australian shares (like VAS)', au], ['International shares (like VGS)', intl],
+      [`Your mix: ${Math.round(vas / (vas + vgs) * 100)}% VAS, ${Math.round(vgs / (vas + vgs) * 100)}% VGS`, blend([[au, vas], [intl, vgs]])]];
+  },
+});
+const inGoal = makeGoal({
+  key: 'goalIn', suffix: 'In', ccy: 'INR', locale: 'en-IN', sign: '₹', holdings: 'Indian',
+  note: "Approximate yearly averages in rupees, before tax, fees and inflation. Large cap: Nifty 50 to December 2026. Mid cap: Nifty Midcap 150, and small cap: Nifty Smallcap 250, each about 20 years from 2005, split using recent dividend yields. These are high and swung widely (mid and small caps fell over 70% at worst), so consider lower figures. Growth mutual funds reinvest dividends and do not pay them to you.",
+  recommended() {
+    const large = { growth: 9.7, yield: 1.3 }, mid = { growth: 15.9, yield: 0.9 }, small = { growth: 14.8, yield: 0.7 }, parts = allocationParts('in');
+    const share = word => parts.filter(p => String(p[1]).toLowerCase().includes(word)).reduce((t, p) => t + (+p[2] || 0), 0);
+    let l = share('large'), m = share('mid'), sm = share('small');
+    if (!(l + m + sm)) { l = 60; m = 20; sm = 20; }
+    const pc = x => Math.round(x / (l + m + sm) * 100);
+    return [['Large cap, last 20 years', large], ['Large cap, last 25 years', { growth: 13.5, yield: 1.6 }], ['Mid cap', mid], ['Small cap', small],
+      [`Your mix: ${pc(l)}% large, ${pc(m)}% mid, ${pc(sm)}% small`, blend([[large, l], [mid, m], [small, sm]])]];
+  },
+});
+function showGoals() { auGoal.show(); inGoal.show(); }
 // ---------- Loading ----------
 let trades = [], data = null, view = null, history_ = null, historyKey = '';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -797,7 +888,7 @@ async function insert(rows, form) {
   if (error) return alert('Not saved: ' + error.message);
   form.reset(); historyKey = ''; load();
 }
-const TABS = { dashboard: 'Dashboard', allocations: 'Allocations', goals: 'Goals', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing', performance: 'Monthly performance' };
+const TABS = { dashboard: 'Dashboard', goals: 'Goals', allocations: 'Allocations', performance: 'Monthly performance', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing' };
 function tab(id) {
   for (const k of Object.keys(TABS)) $(k).hidden = k !== id;
   $('headline').hidden = id !== 'dashboard';
@@ -950,54 +1041,6 @@ $('goalTabs').onclick = e => {
   for (const id of ['au', 'in']) $('goal-' + id).hidden = id !== pick;
   for (const b of $('goalTabs').children) b.setAttribute('aria-pressed', b.dataset.goal === pick);
 };
-$('goalForm').oninput = e => {
-  const key = e.target.dataset.goalfield;
-  if (!key) return;
-  const isMoney = e.target.dataset.money !== undefined;
-  if (isMoney) formatMoney(e.target);
-  myGoal = { ...myGoal, [key]: isMoney ? plainNumber(e.target.value) : e.target.value };
-  saveGoal();
-  fillGoal();
-};
-$('goalForm').onchange = e => { if (e.target.dataset.goalfield === 'first' && !myGoal.strategies.length) showStrategyForm(); };
-const readStrategy = () => {
-  const f = Object.fromEntries(new FormData($('strategyForm')));
-  return { from: f.from, contribution: +plainNumber(f.contribution) || 0, fee: +plainNumber(f.fee) || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, target: +plainNumber(f.target) || 0, note: f.note.trim() };
-};
-// Typing only previews; nothing is kept until Save strategy.
-const previewStrategy = () => { const entry = readStrategy(); draft = entry.from ? entry : null; fillGoal(); };
-$('strategyForm').oninput = $('strategyForm').onchange = e => {
-  const { fee, feeType } = $('strategyForm').elements;
-  if (e.target === feeType) { // $ and % boxes are shown differently
-    const isMoney = feeType.value === 'amount';
-    fee.toggleAttribute('data-money', isMoney);
-    fee.value = isMoney ? moneyText(fee.value) : plainNumber(fee.value);
-  } else if (e.target.dataset.money !== undefined) formatMoney(e.target);
-  previewStrategy();
-};
-$('strategyForm').onclick = e => { if (e.target.dataset.undo !== undefined) { showStrategyForm(); fillGoal(); } };
-$('strategyForm').onsubmit = e => {
-  e.preventDefault();
-  const entry = readStrategy();
-  const same = myGoal.strategies.find(s => s.from.slice(0, 7) === entry.from.slice(0, 7));
-  if (same && !confirm(`Replace the strategy that starts ${ddmmyyyy(same.from)}?`)) return;
-  myGoal = { ...myGoal, strategies: withStrategy(myGoal.strategies, entry, +myGoal.first || +today().slice(0, 4)) };
-  saveGoal(); showStrategyForm(); showHistory(); fillGoal();
-};
-$('goalHistory').onclick = e => {
-  const from = e.target.dataset.unplan;
-  if (!from || !confirm(`Remove the strategy that starts ${ddmmyyyy(from)}? The plan for those months will change.`)) return;
-  myGoal = { ...myGoal, strategies: myGoal.strategies.filter(s => s.from !== from) };
-  saveGoal(); showHistory(); fillGoal();
-};
-$('goalRecommend').onclick = e => {
-  const use = e.target.dataset.use;
-  if (!use) return;
-  const [growth, income] = use.split(',');
-  $('strategyForm').elements.growth.value = growth;
-  $('strategyForm').elements.yield.value = income;
-  previewStrategy();
-};
 $('realised').onchange = e => { const k = e.target.dataset.sold; if (k) { sold[k] = e.target.value; e.target.blur(); render(); } };
 $('dividends').onchange = e => {
   const s = e.target.dataset.dps;
@@ -1015,7 +1058,7 @@ $('performance').onchange = e => {
 let timer;
 function show(session) {
   $('login').hidden = !!session; $('app').hidden = !session; $('signout').hidden = !session;
-  if (session && !timer) { myFunds = session.user?.user_metadata?.funds || []; myGoal = goalData(session.user?.user_metadata?.goalAu); $('strategyForm').innerHTML = ''; showMyFunds(); load(); timer = setInterval(load, 60000); }
+  if (session && !timer) { myFunds = session.user?.user_metadata?.funds || []; const meta = session.user?.user_metadata; inGoal.load(meta, auGoal.load(meta)); showMyFunds(); load(); timer = setInterval(load, 60000); }
 }
 $('login').onsubmit = async e => {
   e.preventDefault();
