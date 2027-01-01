@@ -20,7 +20,7 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
-.spark{width:110px;vertical-align:middle}.num{width:7em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
+.spark{width:110px;vertical-align:middle}.num{width:7em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}#goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}#goalForm,#goalForm>.cards,#strategyForm,#strategyForm>.cards{display:contents}#goalGrid .card{margin:0;box-sizing:border-box}#goalForm label.card{order:1;flex:0 0 210px}#strategyForm label.card{order:4;flex:1 1 165px}#strategyForm label.note{order:2;flex:1 1 260px}#goalGrid::before,#goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}#goalGrid::after{order:5}#strategyForm button{order:6}@media (max-width:600px){#goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
@@ -34,8 +34,7 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 <nav id="goalTabs" aria-label="Goals"><button type="button" data-goal="au" aria-pressed="true">Australian stocks and ETFs</button><button type="button" data-goal="in" aria-pressed="false">Indian stocks &amp; Mutual funds</button></nav>
 <div id="goal-au">
 <h3>Add or change your strategy</h3>
-<div id="goalForm"></div>
-<form id="strategyForm"></form>
+<div id="goalGrid"><div id="goalForm"></div><form id="strategyForm"></form></div>
 <p id="goalPreview" role="status"></p>
 <h3>Long-term averages you can use</h3>
 <div id="goalRecommend"></div>
@@ -690,7 +689,7 @@ function showStrategyForm() {
     `<label class="card">Monthly fees ($, or % of contribution)${money('fee', s.fee ?? 0, s.feeType !== 'pct')}<select name="feeType" aria-label="Fee type"><option value="amount">$</option><option value="pct"${s.feeType === 'pct' ? ' selected' : ''}>%</option></select></label>` +
     num('growth', 'Capital growth (% a year)', s.growth) + num('yield', 'Dividend yield (% a year)', s.yield) +
     `<label class="card">Target monthly income${money('target', s.target ?? 0)}</label>` +
-    '<label class="card">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button> <button type="button" data-undo>Undo changes</button>';
+    '<label class="card note">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button> <button type="button" data-undo>Undo changes</button>';
 }
 function showGoals() {
   if (!busy('goalForm')) {
