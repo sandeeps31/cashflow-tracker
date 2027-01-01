@@ -20,14 +20,14 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
-.spark{width:110px;vertical-align:middle}.num{width:7em}
+.spark{width:110px;vertical-align:middle}.num{width:7em}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
 <main id="app" hidden>
 <nav id="tabs"></nav>
 <p><label>Show amounts in <select id="currency"><option value="INR">Rupees (INR)</option><option value="AUD">Australian dollars (AUD)</option></select></label> <label>Account <select id="viewAccount"><option value="">All accounts</option></select></label></p>
-<p>Total market value (<span id="curName">INR</span>)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p>
+<div id="headline"><p>Total market value (<span id="curName">INR</span>)</p><h1 id="total">Loading…</h1><p id="summary"></p><p id="status"></p></div>
 <section id="dashboard"></section>
 <section id="allocations" hidden></section>
 <section id="holdings" hidden>
@@ -488,19 +488,20 @@ function showPerformance(d) {
 }
 
 // ---------- Allocations ----------
-// How new money is split: first between markets, then within each market. Amounts are entered in AUD.
-const MARKETS = [
+// How new money is split: first between categories, then between the sub-categories in each. Amounts are entered in AUD.
+const STARTING = [
   { id: 'au', name: 'Australian stock market', share: 30, parts: [['VGS', 'VGS', 70], ['VAS', 'VAS', 30]] },
-  { id: 'in', name: 'Indian stock market', share: 70, rupees: true, parts: [['large', 'Large cap', 60], ['mid', 'Mid cap', 20], ['small', 'Small cap', 20]] },
+  { id: 'in', name: 'Indian stock market', share: 70, parts: [['large', 'Large cap', 60], ['mid', 'Mid cap', 20], ['small', 'Small cap', 20]] },
 ];
-// The lines under a market: the starting ones until you add or remove a fund, then your own list.
-const partsOf = (plan, m) => plan.parts?.[m.id] || m.parts;
+// Your own list once you change anything. Until then the starting one, with any changes saved by the earlier version.
+const categoriesOf = plan => plan.list || STARTING.map(m => ({ id: m.id, name: m.name, share: plan.shares?.[m.id] ?? m.share,
+  parts: (plan.parts?.[m.id] || m.parts).map(([id, name, share]) => [id, name, plan.shares?.[m.id + '.' + id] ?? share]) }));
 function split(plan) {
-  const share = (key, fallback) => plan.shares?.[key] ?? fallback, amount = plan.amount ?? 4740.90;
-  const markets = MARKETS.map(m => {
-    const pct = share(m.id, m.share), value = amount * pct / 100;
-    const parts = partsOf(plan, m).map(([id, name, fallback]) => { const p = share(m.id + '.' + id, fallback); return { key: m.id + '.' + id, id, name, pct: p, value: value * p / 100 }; });
-    return { key: m.id, id: m.id, name: m.name, rupees: m.rupees, pct, value, parts, partsPct: total(parts, 'pct') };
+  const amount = plan.amount ?? 4740.90;
+  const markets = categoriesOf(plan).map(m => {
+    const value = amount * m.share / 100;
+    const parts = m.parts.map(([id, name, share]) => ({ key: m.id + '.' + id, id, name, pct: share, value: value * share / 100 }));
+    return { key: m.id, id: m.id, name: m.name, pct: m.share, value, parts, partsPct: total(parts, 'pct') };
   });
   return { amount, markets, pct: total(markets, 'pct'), value: total(markets, 'value') };
 }
@@ -509,10 +510,10 @@ const rupees = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'IN
 function fillAllocations() {
   const a = split(saved('allocation', {})), out = {}, notes = [];
   const full = n => Math.abs(n - 100) < .01;
-  if (!full(a.pct)) notes.push(`The two markets add to ${num(a.pct, 0)}%, not 100%.`);
+  if (!full(a.pct)) notes.push(`The categories add to ${num(a.pct, 0)}%, not 100%.`);
   for (const m of a.markets) {
-    if (m.pct && !full(m.partsPct)) notes.push(`The ${m.name} split adds to ${num(m.partsPct, 0)}%, not 100%.`);
-    for (const x of [m, ...m.parts]) { out[x.key] = dollars(x.value); out[x.key + ':inr'] = m.rupees && view ? rupees(x.value / view.rate) : '–'; }
+    if (m.pct && m.parts.length && !full(m.partsPct)) notes.push(`The ${m.name || 'unnamed'} split adds to ${num(m.partsPct, 0)}%, not 100%.`);
+    for (const x of [m, ...m.parts]) { out[x.key] = dollars(x.value); out[x.key + ':inr'] = view ? rupees(x.value / view.rate) : '–'; }
   }
   out.pct = num(a.pct, 0) + '%'; out.total = dollars(a.value);
   for (const el of $('allocations').querySelectorAll?.('[data-out]') || []) el.textContent = out[el.dataset.out];
@@ -522,15 +523,13 @@ function fillAllocations() {
 function showAllocations() {
   if (!busy('allocations')) {
     const a = split(saved('allocation', {}));
-    const row = (x, type, name, market) => `<tr class="${type}"><td>${name}<td><input class="short" type="number" min="0" max="100" step="any" data-share="${x.key}" value="${x.pct}" aria-label="Allocation % for ${esc(x.name)}">%<td data-out="${x.key}"><td data-out="${x.key}:inr"><td>${market ? `<button type="button" class="del" data-market="${market}" data-drop="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">Remove</button>` : ''}`;
-    // Suggestions are what you hold or have added: ASX codes for Australia, fund names for India.
-    const held = [...new Set(trades.map(t => t.symbol))];
-    const ideas = { au: held.filter(x => !/^\d{6}$/.test(x)), in: [...new Set([...held.filter(x => /^\d{6}$/.test(x)).map(x => view?.quotes[x]?.name || x), ...myFunds.map(f => f.name)])] };
-    const adder = m => `<tr class="part"><td colspan="5"><form data-add="${m.id}"><input name="fund" list="ideas-${m.id}" placeholder="Fund name or code" maxlength="120" required aria-label="Fund to add under ${m.name}"><datalist id="ideas-${m.id}">${ideas[m.id].map(x => `<option value="${esc(x)}">`).join('')}</datalist><button>Add fund</button></form>`;
+    const row = (x, type, drop) => `<tr class="${type}"><td><input class="name" data-name="${esc(x.key)}" value="${esc(x.name)}" maxlength="120" autocomplete="off" aria-label="${type === 'market' ? 'Category' : 'Sub-category'} name"><td><input class="short" type="number" min="0" max="100" step="any" data-share="${esc(x.key)}" value="${x.pct}" aria-label="Allocation % for ${esc(x.name)}">%<td data-out="${esc(x.key)}"><td data-out="${esc(x.key)}:inr"><td><button type="button" class="del" data-drop="${esc(drop)}" aria-label="Remove ${esc(x.name)}">Remove</button>`;
+    const adder = (id, placeholder, label, type) => `<tr class="${type}"><td colspan="5"><form data-add="${esc(id)}"><input name="label" placeholder="${placeholder}" autocomplete="off" maxlength="120" required aria-label="${placeholder}"><button>${label}</button></form>`;
     $('allocations').innerHTML = `<p><label>Amount to invest (AUD) <input type="number" min="0" step="any" id="allocationAmount" value="${a.amount}"></label></p>` +
-      table(['Category', 'Allocation %', 'Amount (AUD)', 'In rupees', ''], a.markets.map(m => row(m, 'market', m.name) + m.parts.map(x => row(x, 'part', esc(x.name), m.id)).join('') + adder(m)),
+      table(['Category', 'Allocation %', 'Amount (AUD)', 'In rupees', ''],
+        [...a.markets.map(m => row(m, 'market', m.key) + m.parts.map(x => row(x, 'part', x.key)).join('') + adder(m.id, 'Sub-category name', 'Add', 'part')), adder('', 'Category name', 'Add new category', 'market')],
         '<tr><td>Total<td data-out="pct"><td data-out="total"><td><td>') +
-      '<p class="down" id="allocationNote" aria-live="polite"></p><p><small>The market rows split the amount; the rows under each split that market. Changes are saved in this browser only. Rupee amounts use the latest exchange rate.</small></p>';
+      '<p class="down" id="allocationNote" aria-live="polite"></p><p><small>Click a name to change it. The category rows split the amount; the rows under each split that category. Changes are saved in this browser only. Rupee amounts use the latest exchange rate.</small></p>';
   }
   fillAllocations();
 }
@@ -631,6 +630,7 @@ async function insert(rows, form) {
 const TABS = { dashboard: 'Dashboard', allocations: 'Allocations', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing', performance: 'Monthly performance' };
 function tab(id) {
   for (const k of Object.keys(TABS)) $(k).hidden = k !== id;
+  $('headline').hidden = id !== 'dashboard';
   for (const b of $('tabs').children || []) b.setAttribute('aria-pressed', b.dataset.tab === id);
 }
 $('tabs').innerHTML = Object.entries(TABS).map(([id, name], i) => `<button type="button" data-tab="${id}" aria-pressed="${!i}">${name}</button>`).join('');
@@ -729,30 +729,50 @@ $('dashboard').onpointerout = e => {
   const box = e.target.closest?.('.hov');
   if (box && e.pointerType === 'mouse' && !box.contains(e.relatedTarget)) highlight({ target: box });
 };
-$('allocations').oninput = e => {
-  if (e.target.type !== 'number') return;  // typing a fund name must not touch the amount or the percentages
-  const plan = saved('allocation', {}), value = Math.max(0, +e.target.value || 0);
-  if (e.target.dataset.share) plan.shares = { ...plan.shares, [e.target.dataset.share]: value };
-  else plan.amount = value;
-  save('allocation', plan); fillAllocations();
-};
-// Adding or removing a line copies the current list into your saved plan, then redraws.
-function changeParts(id, change) {
-  const plan = saved('allocation', {}), market = MARKETS.find(m => m.id === id);
-  plan.parts = { ...plan.parts, [id]: change(partsOf(plan, market), plan) };
-  save('allocation', plan);
-  document.activeElement?.blur(); showAllocations();
+// Every change is saved as your own list of categories.
+function editCategories(change) {
+  const plan = saved('allocation', {}), list = categoriesOf(plan);
+  save('allocation', { amount: plan.amount, list: change(list) || list });
 }
+// A key is "category" or "category.sub-category".
+function setField(key, field, value) {
+  const [id, part] = key.split('.');
+  editCategories(list => {
+    const m = list.find(x => x.id === id);
+    if (part === undefined) m[field] = value;
+    else m.parts.find(x => x[0] === part)[field === 'name' ? 1 : 2] = value;
+  });
+}
+$('allocations').oninput = e => {
+  const { share, name } = e.target.dataset, number = Math.max(0, +e.target.value || 0);
+  if (share) setField(share, 'share', number);
+  else if (name) setField(name, 'name', e.target.value);
+  else if (e.target.id === 'allocationAmount') save('allocation', { ...saved('allocation', {}), amount: number });
+  else return;  // the boxes for adding a new line change nothing until you press the button
+  fillAllocations();
+};
+const redraw = () => { document.activeElement?.blur(); showAllocations(); };
 $('allocations').onsubmit = e => {
   e.preventDefault();
-  const name = new FormData(e.target).get('fund').trim();
+  const name = new FormData(e.target).get('label').trim(), id = e.target.dataset.add, fresh = 'n' + Date.now();
   if (!name) return;
-  changeParts(e.target.dataset.add, list => list.some(x => x[1].toLowerCase() === name.toLowerCase()) ? list : [...list, ['f' + Date.now(), name, 0]]);
+  editCategories(list => {
+    if (!id) return [...list, { id: fresh, name, share: 0, parts: [] }];
+    list.find(x => x.id === id).parts.push([fresh, name, 0]);
+  });
+  redraw();
 };
 $('allocations').onclick = e => {
-  const { drop, market } = e.target.dataset;
+  const { drop } = e.target.dataset;
   if (!drop) return;
-  changeParts(market, (list, plan) => { delete plan.shares?.[market + '.' + drop]; return list.filter(x => x[0] !== drop); });
+  const [id, part] = drop.split('.'), m = categoriesOf(saved('allocation', {})).find(x => x.id === id);
+  if (part === undefined && m.parts.length && !confirm(`Remove ${m.name} and its sub-categories?`)) return;
+  editCategories(list => {
+    if (part === undefined) return list.filter(x => x.id !== id);
+    const target = list.find(x => x.id === id);
+    target.parts = target.parts.filter(x => x[0] !== part);
+  });
+  redraw();
 };
 $('realised').onchange = e => { const k = e.target.dataset.sold; if (k) { sold[k] = e.target.value; e.target.blur(); render(); } };
 $('dividends').onchange = e => {
