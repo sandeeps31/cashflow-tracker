@@ -589,17 +589,17 @@ function projectGoal(g, actuals) {
   const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
   let plan = start, forecast = start;
   for (let year = g.first; year <= last && rows.length < 80; year++) {
-    let added = 0, rate = 0, s;
+    let added = 0, rate = 0, paid = 0, s;
     for (let m = 1; m <= 12; m++) {
       s = strategyFor(list, `${year}-${String(m).padStart(2, '0')}-31`);
-      added += netAdded(s); rate += (s.growth + s.yield) / 100 / 12;
+      added += netAdded(s); rate += (s.growth + s.yield) / 100 / 12; paid += s.yield / 100 / 12;
     }
-    if (year === g.first) rate = 0;
-    const growth = plan * rate, actual = actuals[year]?.value ?? null;
+    if (year === g.first) rate = paid = 0;
+    const growth = plan * rate, planIncome = plan * paid, income = forecast * paid, actual = actuals[year]?.value ?? null;
     plan += added + growth;
     forecast = actual ?? forecast * (1 + rate) + added;
     rows.push({ year, n: year - g.first, age: year - birth, plan, added, growth, actual,
-      forecast, income: forecast * s.yield / 100, planIncome: plan * s.yield / 100 });
+      forecast, income, planIncome });
   }
   return rows;
 }
@@ -654,7 +654,7 @@ function fillGoal() {
   $('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire (on plan)', reach('planIncome'))}${card('Carrying on from your actuals', reach('income'))}</div>` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
       `<tr${r === met ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
-    '<p><small>All amounts are in AUD. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your Australian holdings at 31 December. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is the previous year\'s value × (capital growth + dividend yield), so the first year has none. <b>Dividends</b> are a year\'s worth: portfolio value × dividend yield. The highlighted year is the first where they reach 12 times your monthly target. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>';
+    '<p><small>All amounts are in AUD. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your Australian holdings at 31 December. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is the previous year\'s value × (capital growth + dividend yield), so the first year has none. <b>Dividends</b> are the previous year\'s value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your monthly target. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>';
 }
 function recommended() {
   const parts = categoriesOf(saved('allocation', {})).find(c => c.id === 'au')?.parts || [];
