@@ -585,7 +585,7 @@ const netAdded = s => s.contribution - (s.feeType === 'pct' ? s.contribution * s
 // Growth is worked out on the previous year's closing value, so the first year has none and money added earns nothing until the next year.
 function projectGoal(g, actuals) {
   const birth = +g.dob.slice(0, 4), list = byDate(g.strategies);
-  const last = Math.max(g.first + 10, birth + 65), rows = [];
+  const last = Math.max(g.first + 10, birth + 75), rows = [];
   const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
   let plan = start, forecast = start;
   for (let year = g.first; year <= last && rows.length < 80; year++) {
@@ -647,7 +647,7 @@ function fillGoal() {
   if (g.first < 1990 || g.first > 2100 || !g.dob || !g.strategies.length)
     return $('goalResults').innerHTML = '<p>Enter the first year, your date of birth and your strategy to see the table.</p>';
   const rows = projectGoal(g, australianActuals(thisYear));
-  const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target * 12) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 65' : 'Enter a target'; };
+  const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target * 12) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 75' : 'Enter a target'; };
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
   const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target * 12) : null;
