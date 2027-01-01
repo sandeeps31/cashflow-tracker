@@ -668,9 +668,11 @@ function recommended() {
     [`Your mix: ${Math.round(vas / (vas + vgs) * 100)}% VAS, ${Math.round(vgs / (vas + vgs) * 100)}% VGS`, { growth: mix('growth'), yield: mix('yield') }]];
 }
 function showHistory() {
-  // The starting year is only asked for until your first strategy is saved.
-  const firstBox = $('goalForm').querySelector?.('[data-goalfield="first"]')?.closest('label');
-  if (firstBox) firstBox.style.display = myGoal.strategies.length && myGoal.first ? 'none' : '';
+  // The starting year and starting value are only asked for until your first strategy is saved.
+  for (const key of ['first', 'start']) {
+    const box = $('goalForm').querySelector?.(`[data-goalfield="${key}"]`)?.closest('label');
+    if (box) box.style.display = myGoal.strategies.length && myGoal.first ? 'none' : '';
+  }
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
   $('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
     table(['From', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', 'Note', ''], list.map(s =>
