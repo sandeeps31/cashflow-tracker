@@ -594,10 +594,10 @@ const netAdded = s => s.contribution - (s.feeType === 'pct' ? s.contribution * s
 // One row per calendar year. "Plan" only follows your strategies. "Forecast" uses actuals for finished years and carries on from the last one.
 // Growth is worked out on the previous year's closing value, so the first year has none and money added earns nothing until the next year.
 function projectGoal(g, actuals) {
-  const birth = +g.dob.slice(0, 4), list = byDate(g.strategies);
-  const last = Math.max(g.first + 10, birth + 75), rows = [];
+  const birth = +g.dob.slice(0, 4), list = byDate(g.strategies), swp = g.swp;
+  const last = Math.max(g.first + 10, birth + (swp ? 90 : 75)), rows = [];
   const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
-  let plan = start, forecast = start;
+  let plan = start, forecast = start, planRetired = false, forecastRetired = false;
   for (let year = g.first; year <= last && rows.length < 80; year++) {
     let added = 0, rate = 0, paid = 0, s;
     for (let m = 1; m <= 12; m++) {
@@ -605,15 +605,33 @@ function projectGoal(g, actuals) {
       added += netAdded(s); rate += (s.growth + s.yield) / 100 / 12; paid += s.yield / 100 / 12;
     }
     if (year === g.first) rate = paid = 0;
-    const growth = plan * rate, planIncome = plan * paid, income = forecast * paid, actual = actuals[year]?.value ?? null;
-    plan += added + growth;
-    forecast = actual ?? forecast * (1 + rate) + added;
-    rows.push({ year, n: year - g.first, age: year - birth, plan, added, growth, actual,
-      forecast, income, planIncome });
+    // What the target, given in today's money, costs for a year once prices have risen.
+    const costIn = y => swp.target * 12 * Math.pow(1 + swp.inflation / 100, y - swp.now);
+    // One year for one balance: still saving, or retired and drawing it down.
+    const step = (balance, retired) => {
+      const growth = balance * (retired ? swp.after / 100 : rate);
+      if (!retired) return { balance: balance + added + growth, growth, added, drawn: 0 };
+      const drawn = Math.min(costIn(year), balance + growth);
+      return { balance: balance + growth - drawn, growth, added: 0, drawn };
+    };
+    const planIncome = plan * paid, income = forecast * paid, actual = actuals[year]?.value ?? null;
+    const p = step(plan, planRetired), f = step(forecast, forecastRetired);
+    plan = p.balance;
+    forecast = actual ?? f.balance;
+    // Retire at the end of the first year, up to age 75, with enough to draw next year's cost at the withdrawal rate.
+    const ready = balance => swp && swp.target > 0 && year >= swp.now && year - birth <= 75 && balance >= costIn(year + 1) / (swp.rate / 100);
+    const planRetires = !planRetired && ready(plan), forecastRetires = !forecastRetired && ready(forecast);
+    rows.push({ year, n: year - g.first, age: year - birth, plan, added: p.added, growth: p.growth, actual,
+      forecast, income, planIncome, drawn: p.drawn, forecastDrawn: f.drawn, planRetires, forecastRetires,
+      planRetired: planRetired || planRetires, forecastRetired: forecastRetired || forecastRetires });
+    planRetired ||= planRetires; forecastRetired ||= forecastRetires;
+    if (swp && year - birth >= 75 && !planRetired && !forecastRetired) break;
   }
   return rows;
 }
 const plainNumber = text => String(text ?? '').replace(/[^0-9.]/g, '');
+// Starting figures for a systematic withdrawal plan.
+const SWP_DEFAULTS = { wr: 3.5, inflation: 6, after: 9 };
 // One goals page. The Australian and Indian tabs each get their own, with their own figures and history.
 function makeGoal(cfg) {
 const el = id => $(id + cfg.suffix);
@@ -659,6 +677,7 @@ function fillGoal() {
   if (g.first < 1990 || g.first > 2100 || !g.dob || !g.strategies.length)
     return el('goalResults').innerHTML = '<p>Enter the starting year, your date of birth and your strategy to see the table.</p>';
   g.target = byDate(g.strategies).pop().target || 0;  // retirement is checked against your latest target
+  if (cfg.swp) return fillSwp(g, thisYear);
   const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
   const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target * 12) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 75' : 'Enter a target'; };
   const latest = byDate(g.strategies).pop();
@@ -669,6 +688,23 @@ function fillGoal() {
       `<tr${r === met ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
     `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> and the plan columns follow your strategies only. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December. <b>Forecast</b> uses actuals where there are any and carries on from the latest one. <b>Plan growth</b> is the previous year\'s value × (capital growth + dividend yield), so the first year has none. <b>Dividends</b> are the previous year\'s value × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
 }
+// Retirement paid for by selling units: when you can start, and whether the money reaches age 90.
+function fillSwp(g, thisYear) {
+  const latest = byDate(g.strategies).pop(), d = { ...SWP_DEFAULTS, ...latest };
+  g.swp = { target: g.target, rate: d.wr || SWP_DEFAULTS.wr, inflation: d.inflation, after: d.after, now: thisYear };
+  const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
+  const outcome = (retires, retired, balance) => {
+    const start = rows.find(r => r[retires]);
+    if (!start) return { when: g.target > 0 ? 'Not by age 75' : 'Enter a target', lasts: '–' };
+    const empty = rows.find(r => r[retired] && r[balance] <= 0), end = rows.find(r => r.age === 90);
+    return { when: `Age ${start.age}, in ${start.year}`, lasts: empty ? `No, runs out at age ${empty.age}` : end ? `Yes, ${cash(end[balance])} left at 90` : 'Yes' };
+  };
+  const onPlan = outcome('planRetires', 'planRetired', 'plan'), fromActuals = outcome('forecastRetires', 'forecastRetired', 'forecast');
+  $('goalResults' + cfg.suffix).innerHTML = `<div class="cards">${card("Portfolio needed, in today's money", g.target > 0 ? cash(g.target * 12 / (g.swp.rate / 100)) : '–')}${card('You can retire (on plan)', onPlan.when)}${card('Money lasts to 90 (on plan)', onPlan.lasts)}${card('Retire, carrying on from your actuals', fromActuals.when)}${card('Money lasts to 90 (from actuals)', fromActuals.lasts)}</div>` +
+    table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Plan added', 'Plan growth', 'Withdrawn in the year', 'Actuals', 'Ahead or behind', 'Forecast'], rows.map(r =>
+      `<tr${r.planRetires ? ' class="market"' : ''}><td>${r.year}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.drawn ? cash(r.drawn) : '–'}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.plan, cash(r.actual - r.plan))}<td>${cash(r.forecast)}`)) +
+    `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Before retirement</b>, growth is the previous year's value × (capital growth + dividend yield). <b>You can retire</b> at the end of the highlighted year: the first where the portfolio covers next year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December, and <b>Forecast</b> carries on from the latest one. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
+}
 function showHistory() {
   // The starting year and starting value are only asked for until your first strategy is saved.
   for (const key of ['first', 'start']) {
@@ -677,8 +713,8 @@ function showHistory() {
   }
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
   el('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
-    table(['From', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', 'Note', ''], list.map(s =>
-      `<tr><td>${esc(ddmmyyyy(s.from))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
+    table(['From', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', ...(cfg.swp ? ['Withdrawal rate', 'Inflation', 'Return after retiring'] : []), 'Note', ''], list.map(s =>
+      `<tr><td>${esc(ddmmyyyy(s.from))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}${cfg.swp ? `<td>${s.wr ?? SWP_DEFAULTS.wr}%<td>${s.inflation ?? SWP_DEFAULTS.inflation}%<td>${s.after ?? SWP_DEFAULTS.after}%` : ''}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
 }
 // A new strategy starts from the latest one, so you only change what is different.
 function showStrategyForm() {
@@ -691,7 +727,9 @@ function showStrategyForm() {
     `<label class="card">Monthly contribution${money('contribution', s.contribution || '', true, true)}</label>` +
     `<label class="card">Monthly fees (${cfg.sign}, or % of contribution)${money('fee', s.fee || '', s.feeType !== 'pct')}<select name="feeType" aria-label="Fee type"><option value="amount">${cfg.sign}</option><option value="pct"${s.feeType === 'pct' ? ' selected' : ''}>%</option></select></label>` +
     num('growth', 'Capital growth (% a year)', s.growth) + num('yield', 'Dividend yield (% a year)', s.yield) +
-    `<label class="card">Target monthly income${money('target', s.target || '')}</label>` +
+    `<label class="card">Target monthly income${cfg.swp ? " (today's money)" : ''}${money('target', s.target || '')}</label>` +
+    (cfg.swp ? num('wr', 'Withdrawal rate (% a year)', s.wr ?? SWP_DEFAULTS.wr) + num('inflation', 'Inflation (% a year)', s.inflation ?? SWP_DEFAULTS.inflation) +
+      num('after', 'Return after retiring (% a year)', s.after ?? SWP_DEFAULTS.after) : '') +
     '<label class="card note">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button> <button type="button" data-undo>Undo changes</button>';
 }
 function showGoals() {
@@ -719,7 +757,8 @@ el('goalForm').oninput = e => {
 el('goalForm').onchange = e => { if (e.target.dataset.goalfield === 'first' && !myGoal.strategies.length) showStrategyForm(); };
 const readStrategy = () => {
   const f = Object.fromEntries(new FormData(el('strategyForm')));
-  return { from: f.from, contribution: +plainNumber(f.contribution) || 0, fee: +plainNumber(f.fee) || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, target: +plainNumber(f.target) || 0, note: f.note.trim() };
+  return { from: f.from, contribution: +plainNumber(f.contribution) || 0, fee: +plainNumber(f.fee) || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, target: +plainNumber(f.target) || 0, note: f.note.trim(),
+    ...(cfg.swp ? { wr: +f.wr || SWP_DEFAULTS.wr, inflation: +f.inflation || 0, after: +f.after || 0 } : {}) };
 };
 // Typing only previews; nothing is kept until Save strategy.
 const previewStrategy = () => { const entry = readStrategy(); draft = entry.from ? entry : null; fillGoal(); };
@@ -782,7 +821,7 @@ const auGoal = makeGoal({
   },
 });
 const inGoal = makeGoal({
-  key: 'goalIn', suffix: 'In', ccy: 'INR', locale: 'en-IN', sign: '₹', holdings: 'Indian',
+  key: 'goalIn', suffix: 'In', swp: true, ccy: 'INR', locale: 'en-IN', sign: '₹', holdings: 'Indian',
   note: "Approximate yearly averages in rupees, before tax, fees and inflation. Large cap: Nifty 50 to December 2026. Mid cap: Nifty Midcap 150, and small cap: Nifty Smallcap 250, each about 20 years from 2005, split using recent dividend yields. These are high and swung widely (mid and small caps fell over 70% at worst), so consider lower figures. Growth mutual funds reinvest dividends and do not pay them to you.",
   recommended() {
     const large = { growth: 9.7, yield: 1.3 }, mid = { growth: 15.9, yield: 0.9 }, small = { growth: 14.8, yield: 0.7 }, parts = allocationParts('in');
