@@ -895,7 +895,8 @@ function tab(id) {
   for (const b of $('tabs').children || []) b.setAttribute('aria-pressed', b.dataset.tab === id);
 }
 $('tabs').innerHTML = Object.entries(TABS).map(([id, name], i) => `<button type="button" data-tab="${id}" aria-pressed="${!i}">${name}</button>`).join('');
-$('tabs').onclick = e => { if (e.target.dataset.tab) tab(e.target.dataset.tab); };
+$('tabs').onclick = e => { const id = e.target.dataset.tab; if (id) { save('tab', id); tab(id); } };
+tab(Object.hasOwn(TABS, saved('tab', '')) ? saved('tab', '') : 'dashboard');  // reopen where you left off
 let myFunds = [];
 function showMyFunds() {
   $('myFunds').innerHTML = myFunds.length ? 'My added funds: ' + myFunds.map(f => `<button type="button" data-use="${esc(f.code)}" title="${esc(f.name)}">${esc(f.code)} · ${esc(f.name)}</button><button type="button" data-remove="${esc(f.code)}" aria-label="Remove ${esc(f.name)}">×</button>`).join(' ') : '';
@@ -1035,12 +1036,12 @@ $('allocations').onclick = e => {
   });
   redraw();
 };
-$('goalTabs').onclick = e => {
-  const pick = e.target.dataset.goal;
-  if (!pick) return;
+function goalTab(pick) {
   for (const id of ['au', 'in']) $('goal-' + id).hidden = id !== pick;
-  for (const b of $('goalTabs').children) b.setAttribute('aria-pressed', b.dataset.goal === pick);
-};
+  for (const btn of $('goalTabs').children || []) btn.setAttribute('aria-pressed', btn.dataset.goal === pick);
+}
+$('goalTabs').onclick = e => { const pick = e.target.dataset.goal; if (pick) { save('goalTab', pick); goalTab(pick); } };
+goalTab(saved('goalTab', 'au') === 'in' ? 'in' : 'au');
 $('realised').onchange = e => { const k = e.target.dataset.sold; if (k) { sold[k] = e.target.value; e.target.blur(); render(); } };
 $('dividends').onchange = e => {
   const s = e.target.dataset.dps;
