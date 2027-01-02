@@ -19,7 +19,7 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 #fSymbol>div{position:absolute;z-index:2;left:0;width:min(30em,85vw);max-height:22em;overflow:auto;padding:8px;background:var(--card);border:1px solid var(--line)}#symbolTicks label{display:flex;gap:8px;align-items:flex-start;padding:4px 0}
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
-.trend.hov.on circle.hit{r:8px;stroke:var(--ink);stroke-width:2px}.trend.hov.on rect.hit{fill:rgba(128,128,128,.14)}.donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
+.hov.on rect.zone{opacity:0}.hov.on rect.zone.hit{fill:rgba(128,128,128,.14);opacity:1}#float{position:fixed;z-index:20;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:8px 12px;white-space:nowrap}#float[hidden]{display:none}#float .profit b{color:var(--up)}#float .loss b{color:var(--down)}#performance .card{margin:0 0 20px}.trend.hov.on circle.hit{r:8px;stroke:var(--ink);stroke-width:2px}.trend.hov.on rect.hit{fill:rgba(128,128,128,.14)}.donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
 .spark{width:110px;vertical-align:middle}.num{width:7em}.cards.four{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.cards.four .card{margin:0}.cards.four small{display:block}@media (max-width:900px){}@media (max-width:500px){.cards.four{grid-template-columns:1fr}}#alertTable td:first-child{white-space:normal;min-width:11em}tr.retire td{background:#f2c94c;color:#111;font-weight:700}tr.retire .up,tr.retire .down{color:#111}.tag{display:inline-block;margin-left:8px;font-size:.8em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.goalForm,.goalForm>.cards,.strategyForm,.strategyForm>.cards{display:contents}.goalGrid .card{margin:0;box-sizing:border-box}.goalForm label.card{order:1;flex:0 0 210px}.strategyForm label.card{order:4;flex:1 1 165px}.strategyForm label.note{order:2;flex:1 1 260px}.goalGrid::before,.goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}.goalGrid::after{order:5}.strategyForm button{order:6}@media (max-width:600px){.goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
@@ -296,12 +296,14 @@ function highlight(e) {
   const hit = e.target.closest('[data-i]'), info = (hit || box).dataset;
   box.classList.toggle('on', !!hit);
   for (const part of box.querySelectorAll('[data-i]')) part.classList.toggle('hit', !!hit && part.dataset.i === hit.dataset.i);
-  box.querySelector('.tip').textContent = info.tip;
+  const line = box.querySelector('.tip');
+  if (line) line.textContent = info.tip;
   const centre = box.querySelectorAll('.donut svg text');
   if (centre.length) { centre[0].textContent = info.big; centre[1].textContent = info.small; }
 }
 // Columns grow from zero. A series value is a number, or [from, to] for a floating (waterfall) column.
-function columns(title, labels, series, format, stacked) {
+// `about(i)` is optional: it makes each month hoverable, with a box of values beside the cursor.
+function columns(title, labels, series, format, stacked, about, legend) {
   const spans = labels.map((_, i) => {
     let up = 0, down = 0;
     return series.map(s => {
@@ -326,14 +328,17 @@ function columns(title, labels, series, format, stacked) {
       if (!span) return '';
       const value = span[1] - span[0], x = stacked ? centre - width / 2 : centre - width * series.length / 2 + width * n;
       const top = Y(Math.max(...span)), height = Math.max(value ? 1 : 0, Y(Math.min(...span)) - top);
-      return `<rect x="${x}" y="${top}" width="${Math.max(1, width - 2)}" height="${height}" rx="2" fill="${series[n].colour ? series[n].colour(value, i) : `var(--s${n + 1})`}"><title>${series[n].name ? series[n].name + ', ' : ''}${esc(labels[i])}: ${format(value)}</title></rect>`;
+      const title = about ? '' : `<title>${series[n].name ? series[n].name + ', ' : ''}${esc(labels[i])}: ${format(value)}</title>`;
+      return `<rect${about ? ` data-i="${i}" data-float="${about(i)}"` : ''} x="${x}" y="${top}" width="${Math.max(1, width - 2)}" height="${height}" rx="2" fill="${series[n].colour ? series[n].colour(value, i) : `var(--s${n + 1})`}">${title}</rect>`;
     }).join('');
     // Long names go on two lines so that neighbours do not overlap.
     const words = labels[i].split(' '), cut = labels[i].length > 16 ? Math.ceil(words.length / 2) : words.length;
     const name = [words.slice(0, cut), words.slice(cut)].filter(w => w.length).map((w, n) => `<tspan x="${centre}" y="${282 + n * 14}">${esc(w.join(' '))}</tspan>`).join('');
-    return rects + (i % every ? '' : `<text text-anchor="middle">${name}</text>`);
+    const zone = about ? `<rect class="zone" data-i="${i}" data-float="${about(i)}" x="${centre - slot / 2}" y="0" width="${slot}" height="270" fill="transparent"/>` : '';
+    return zone + rects + (i % every ? '' : `<text text-anchor="middle">${name}</text>`);
   }).join('');
-  return `<div class="card"><h3>${title}</h3><svg viewBox="0 0 1000 302" role="img" aria-label="${title}">${grid}${marks}</svg>${series.length > 1 ? `<div>${series.map((s, n) => key(n) + s.name).join('')}</div>` : ''}</div>`;
+  const names = legend || (series.length > 1 ? series.map((s, n) => key(n) + s.name).join('') : '');
+  return `<div class="card${about ? ' hov bars' : ''}"><h3>${title}</h3><svg viewBox="0 0 1000 302" role="img" aria-label="${title}">${grid}${marks}</svg>${names ? `<div>${names}</div>` : ''}</div>`;
 }
 function spark(values) {
   const v = values.filter(x => x != null);
@@ -510,6 +515,40 @@ function showRebalance(d) {
       `<tr><td>${link(s)}<td><input list="categoryList" data-category="${esc(s)}" value="${esc(category(s))}" aria-label="Category for ${esc(s)}">`)) +
     `<datalist id="categoryList">${options.map(o => `<option>${esc(o)}</option>`).join('')}</datalist>`;
 }
+// Returns are green when you gained and red when you lost.
+function monthlyChange(labels, months) {
+  const swatch = (colour, name) => `<span class="key" style="background:var(--${colour})"></span>${name}`;
+  const about = i => {
+    const m = months[i], row = (name, v, kind = '') => `<div class='${kind}'>${name}: <b>${v}</b></div>`;
+    const returns = m.gain == null ? row('Investment returns', '–') : row('Investment returns', (m.gain > 0 ? '+' : '') + whole(m.gain), m.gain < 0 ? 'loss' : m.gain > 0 ? 'profit' : '');
+    return esc(`<strong>${labels[i]}</strong>` + row('Contributions', whole(m.buys)) + (m.sells ? row('Withdrawals', whole(-m.sells)) : '') + returns);
+  };
+  return columns('Change in portfolio value each month', labels, [
+    { name: 'Contributions', values: months.map(m => m.buys) },
+    { name: 'Withdrawals', values: months.map(m => -m.sells) },
+    { name: 'Investment returns', values: months.map(m => m.gain), colour: v => `var(--${v < 0 ? 's8' : 's6'})` },
+  ], whole, true, about, swatch('s1', 'Contributions') + swatch('s2', 'Withdrawals') + swatch('s6', 'Returns: gain') + swatch('s8', 'Returns: loss'));
+}
+// The box that follows the cursor over a chart.
+function floatTip(e) {
+  let tip = document.getElementById('float');
+  const hit = e.target?.closest?.('[data-float]');
+  if (!hit) return void (tip && (tip.hidden = true));
+  if (!tip) { tip = document.createElement('div'); tip.id = 'float'; document.body.appendChild(tip); }
+  tip.innerHTML = hit.dataset.float;
+  tip.hidden = false;
+  const at = e.clientX === undefined ? hit.getBoundingClientRect() : { x: e.clientX, y: e.clientY };
+  const wide = document.documentElement.clientWidth;
+  let left = at.x + 14;
+  if (left + tip.offsetWidth > wide - 8) left = at.x - tip.offsetWidth - 14;
+  tip.style.left = Math.max(8, left) + 'px';
+  tip.style.top = Math.max(8, at.y - tip.offsetHeight - 10) + 'px';
+}
+$('performance').onpointermove = floatTip;
+$('performance').addEventListener('pointerover', floatTip);
+$('performance').addEventListener('pointerleave', () => floatTip({}));
+addEventListener('scroll', () => floatTip({}), true);
+addEventListener('click', e => floatTip(e));
 function showPerformance(d) {
   if (busy('performance')) return;
   const bench = saved('benchmark', 'VAS');
@@ -522,7 +561,7 @@ function showPerformance(d) {
   const compare = [{ name: 'Your portfolio', values: scaled('ret') }, { name: 'S&P 500', values: scaled('sp500') }, { name: esc(bench), values: scaled('bench') }];
   $('performance').innerHTML = picker + '<h3>Monthly portfolio value</h3>' +
     lines(labels, [{ name: 'Value', values: d.months.map(m => m.value) }, { name: 'Cost of holdings', values: d.months.map(m => m.invested) }], whole) +
-    columns('Change in portfolio value each month', labels, [{ name: 'Contributions', values: d.months.map(m => m.buys) }, { name: 'Withdrawals', values: d.months.map(m => -m.sells) }, { name: 'Investment returns', values: d.months.map(m => m.gain) }], whole, true) +
+    monthlyChange(labels, d.months) +
     columns('Your portfolio return each month (money-weighted)', labels, [{ name: '', values: scaled('ret') }], onePlace) +
     columns('Monthly return: your portfolio, S&P 500 and your benchmark', labels, compare, onePlace) +
     '<h3>Indexed performance</h3>' + lines(labels, [{ name: 'Your portfolio', values: index('ret') }, { name: 'S&P 500', values: index('sp500') }, { name: esc(bench), values: index('bench') }], v => v.toFixed(0)) +
