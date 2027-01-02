@@ -548,6 +548,12 @@ function monthlyChange(labels, months) {
     { name: 'Investment returns', values: months.map(m => m.gain), colour: v => `var(--${v < 0 ? 's8' : 's6'})` },
   ], whole, true, about, swatch('s1', 'Contributions') + swatch('s2', 'Withdrawals') + swatch('s6', 'Returns: gain') + swatch('s8', 'Returns: loss'), 5000);
 }
+// Scrolling over a number box must never change the number. Letting go of the box stops that and the page
+// still scrolls. This sits on the whole document, so it covers every number box, including ones added later.
+document.addEventListener('wheel', e => {
+  const box = document.activeElement;
+  if (box && box.type === 'number' && e.target === box) box.blur();
+}, { passive: true, capture: true });
 // The box that follows the cursor over a chart.
 function floatTip(e) {
   let tip = document.getElementById('float');
