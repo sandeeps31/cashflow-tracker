@@ -510,18 +510,26 @@ function showRebalance(d) {
   const short = names.reduce((s, n) => s + Math.max(0, extra >= 0 ? gap(n) : -gap(n)), 0);
   const moveFor = n => sells ? gap(n) : short ? extra * Math.max(0, extra >= 0 ? gap(n) : -gap(n)) / short : 0;
   const sum = Object.values(targets).reduce((a, b) => a + b, 0), ready = Math.abs(sum - 100) < .01;
+  // The share of each month's contribution that takes every category towards its target over the next 12 months.
+  // A category already above where it should be in a year gets nothing, and the others share the money.
+  const monthly = saved('monthly_' + cur, Math.round((saved('allocation', {}).amount ?? 4740.90) * conv('AUD', d.rate)));
+  const yearEnd = value + 12 * monthly;
+  const need = n => Math.max(0, yearEnd * (targets[n] || 0) / 100 - now[n]);
+  const needed = names.reduce((s, n) => s + need(n), 0);
+  const newShare = n => ready && monthly > 0 && needed ? (need(n) / needed * 100).toFixed(1) + '%' : '–';
   const rows = names.map(name => {
     const list = d.priced.filter(h => category(h.symbol) === name), symbols = [...new Set(list.map(h => h.symbol))];
     const pick = list.find(h => h.symbol === tickers[name]) || list[0], move = ready ? moveFor(name) : 0;
     const unit = pick ? pick.price * conv(pick.ccy, d.rate) : 0;
     const choose = symbols.length ? `<select data-ticker="${esc(name)}" aria-label="Holding to trade for ${esc(name)}">${symbols.map(s => `<option${s === pick.symbol ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>` : '–';
-    return `<tr><td>${esc(name)}<td>${money(now[name])}<td>${value ? (now[name] / value * 100).toFixed(1) : 0}%<td><input class="short" type="number" min="0" max="100" step="any" data-target="${esc(name)}" value="${targets[name] || 0}" aria-label="Target % for ${esc(name)}">%<td>${Math.abs(move) < .005 ? '–' : signed(move, (move < 0 ? 'Sell ' : 'Buy ') + money(Math.abs(move)))}<td>${choose}<td>${unit ? money(unit) : '–'}<td>${unit && move ? num(Math.abs(move) / unit, 1) : '–'}<td>${ready ? money(now[name] + move) : '–'}<td>${ready && after ? ((now[name] + move) / after * 100).toFixed(1) + '%' : '–'}`;
+    return `<tr><td>${esc(name)}<td>${money(now[name])}<td>${value ? (now[name] / value * 100).toFixed(1) : 0}%<td><input class="short" type="number" min="0" max="100" step="any" data-target="${esc(name)}" value="${targets[name] || 0}" aria-label="Target % for ${esc(name)}">%<td><b>${newShare(name)}</b><td>${Math.abs(move) < .005 ? '–' : signed(move, (move < 0 ? 'Sell ' : 'Buy ') + money(Math.abs(move)))}<td>${choose}<td>${unit ? money(unit) : '–'}<td>${unit && move ? num(Math.abs(move) / unit, 1) : '–'}<td>${ready ? money(now[name] + move) : '–'}<td>${ready && after ? ((now[name] + move) / after * 100).toFixed(1) + '%' : '–'}`;
   });
   const options = [...new Set(Object.values(CATEGORY).concat(Object.values(saved('categories', {})), 'Uncategorised'))];
-  $('rebalance').innerHTML = `<p><label>Money to add, or take out if negative (${cur}) <input type="number" step="any" id="newMoney" value="${extra}"></label> <label>Allow selling <select id="allowSells"><option value="yes">Yes</option><option value="no"${sells ? '' : ' selected'}>No</option></select></label></p>` +
-    table(['Category', 'Value now', 'Now %', 'Target', 'Trade', 'Holding', 'Price per unit', 'Units', 'Value after', 'After %'], rows,
-      `<tr><td>Total<td>${money(value)}<td>100%<td>${num(sum, 0)}%<td>${money(extra)}<td><td><td><td>${money(after)}<td>`) +
+  $('rebalance').innerHTML = `<p><label>Money to add, or take out if negative (${cur}) <input type="number" step="any" id="newMoney" value="${extra}"></label> <label>Allow selling <select id="allowSells"><option value="yes">Yes</option><option value="no"${sells ? '' : ' selected'}>No</option></select></label> <label>Monthly contribution, next 12 months (${cur}) <input type="number" min="0" step="any" id="monthlyContribution" value="${monthly}"></label></p>` +
+    table(['Category', 'Value now', 'Now %', 'Target', 'New allocation %', 'Trade', 'Holding', 'Price per unit', 'Units', 'Value after', 'After %'], rows,
+      `<tr><td>Total<td>${money(value)}<td>100%<td>${num(sum, 0)}%<td>${ready && monthly > 0 && needed ? '100%' : '–'}<td>${money(extra)}<td><td><td><td>${money(after)}<td>`) +
     `<p>${ready ? 'Targets add to 100%.' : `Targets add to ${num(sum, 0)}%. Make them 100% to see what to buy or sell.`} Targets and categories are saved in this browser only.</p>
+    <p><small>New allocation % is how to split each monthly contribution so that you move towards your targets within a year, without selling. It assumes prices stay where they are, so check it again every few months.</small></p>
     <h3>Categories</h3>` + table(['Symbol', 'Category'], [...new Set(d.held.map(h => h.symbol))].map(s =>
       `<tr><td>${link(s)}<td><input list="categoryList" data-category="${esc(s)}" value="${esc(category(s))}" aria-label="Category for ${esc(s)}">`)) +
     `<datalist id="categoryList">${options.map(o => `<option>${esc(o)}</option>`).join('')}</datalist>`;
@@ -1118,6 +1126,7 @@ $('rebalance').onchange = e => {
   else if (x.dataset.ticker) save('tickers', { ...saved('tickers', {}), [x.dataset.ticker]: x.value });
   else if (x.id === 'allowSells') save('allowSells', x.value === 'yes');
   else if (x.id === 'newMoney') save('newMoney_' + cur, +x.value || 0);
+  else if (x.id === 'monthlyContribution') save('monthly_' + cur, Math.max(0, +x.value || 0));
   x.blur(); render();
 };
 $('currency').onchange = () => { cur = $('currency').value; save('currency', cur); $('currency').blur?.(); if (data) render(); };
