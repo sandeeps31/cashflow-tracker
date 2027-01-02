@@ -607,7 +607,7 @@ const netAdded = s => s.contribution - (s.feeType === 'pct' ? s.contribution * s
 // Growth is worked out on the previous year's closing value, so the first year has none and money added earns nothing until the next year.
 function projectGoal(g, actuals) {
   const birth = +g.dob.slice(0, 4), list = byDate(g.strategies), swp = g.swp;
-  const last = Math.max(g.first + 10, birth + (swp ? 90 : 75)), rows = [];
+  const last = Math.max(g.first + 10, birth + 90), rows = [];
   const start = g.start === '' || g.start == null ? actuals[g.first - 1]?.value ?? 0 : +g.start;
   let closing = null, planRetired = false;
   for (let year = g.first; year <= last && rows.length < 80; year++) {
@@ -651,7 +651,7 @@ const AU_INFLATION = 3;
 function dividendRow(rows, strategy, target, thisYear) {
   if (!(target > 0)) return null;
   const cost = year => target * 12 * Math.pow(1 + (strategy.inflation ?? AU_INFLATION) / 100, year - thisYear);
-  const row = rows.find(r => r.planIncome >= cost(r.year));
+  const row = rows.find(r => r.age <= 75 && r.planIncome >= cost(r.year));
   return row ? { ...row, needed: strategy.yield > 0 ? cost(row.year) / (strategy.yield / 100) : null } : null;
 }
 // One goals page. The Australian and Indian tabs each get their own, with their own figures and history.
