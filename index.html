@@ -651,7 +651,7 @@ const AU_INFLATION = 3;
 function dividendRow(rows, strategy, target, thisYear) {
   if (!(target > 0)) return null;
   const cost = year => target * 12 * Math.pow(1 + (strategy.inflation ?? AU_INFLATION) / 100, year - thisYear);
-  const row = rows.find(r => r.age <= 75 && r.planIncome >= cost(r.year));
+  const row = rows.find(r => r.planIncome >= cost(r.year));
   return row ? { ...row, needed: strategy.yield > 0 ? cost(row.year) / (strategy.yield / 100) : null } : null;
 }
 // One goals page. The Australian and Indian tabs each get their own, with their own figures and history.
@@ -704,7 +704,9 @@ function fillGoal() {
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
   const met = dividendRow(rows, latest, g.target, thisYear);
-  el('goalResults').innerHTML = `<div class="cards four">${retireCards(met, g.target, cash)}${card("Portfolio needed, in today's money", needed)}</div>` +
+  const at65 = rows.find(r => r.age === 65);
+  const short = !met && g.target > 0 && at65 ? `<p>No year is highlighted because dividends never reach your target, raised by inflation. At 65, in ${at65.year}, you would need <b>${cash(g.target * 12 * Math.pow(1 + (latest.inflation ?? AU_INFLATION) / 100, at65.year - thisYear))} a year</b> and your plan pays ${cash(at65.planIncome)}.</p>` : '';
+  el('goalResults').innerHTML = `<div class="cards four">${retireCards(met, g.target, cash, '', 90)}${card("Portfolio needed, in today's money", needed)}</div>${short}` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind'], rows.map(r =>
       `<tr${r.year === met?.year ? ' class="retire"' : ''}><td>${r.year}${r.year === met?.year ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.planEnd, cash(r.actual - r.planEnd))}`)) +
     `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is that market value. Otherwise it is last year\'s value + plan added + plan growth. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of that row\'s year, and <b>Ahead or behind</b> compares it with the row\'s value + plan added + plan growth. <b>Plan growth</b> is (last year\'s portfolio value + last year\'s plan added) × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the same amount × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income, raised by inflation each year from today. Contributions less fees are added each year and dividends are reinvested. Tax is not included. These are estimates, not promises.</small></p>`;
@@ -735,8 +737,8 @@ function fillSwp(g, thisYear) {
     `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is that market value, less last year's withdrawals. Otherwise it is last year's value + plan added + plan growth − withdrawals. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of that row's year, and <b>Ahead or behind</b> compares it with the row's value + plan added + plan growth − withdrawals. <b>Before retirement</b>, growth is (last year's portfolio value + last year's plan added) × (capital growth + dividend yield), with none in the first year. <b>You can retire</b> at the start of the year highlighted in yellow: the first where the portfolio covers that year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
 }
 // The three retirement headlines, shown on both goal tabs. "row" is the first year you can retire.
-function retireCards(row, target, cash, missed = '') {
-  const none = target > 0 ? 'Not by age 75' : 'Enter a target';
+function retireCards(row, target, cash, missed = '', limit = 75) {
+  const none = target > 0 ? 'Not by age ' + limit : 'Enter a target';
   return card('Retirement year', row ? row.year : none) + card('Retirement age', row ? row.age : '–') +
     `<div class="card">Portfolio value at retirement<b>${row ? cash(row.plan) : '–'}</b><small>${row ? (row.needed ? `You need ${cash(row.needed)} that year` : '') : missed}</small></div>`;
 }
@@ -757,7 +759,7 @@ function showHistory() {
     if (box) box.style.display = myGoal.strategies.length && myGoal.first ? 'none' : '';
   }
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
-  const retireCells = r => r?.year ? `<td>${r.year}<td>${r.age}<td>${cash(r.plan)}` : `<td>${r?.missed ? 'Not by age 75' : '–'}<td>–<td>–`;
+  const retireCells = r => r?.year ? `<td>${r.year}<td>${r.age}<td>${cash(r.plan)}` : `<td>${r?.missed ? 'Not by age ' + (cfg.swp ? 75 : 90) : '–'}<td>–<td>–`;
   el('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
     table(['From', 'Retirement year', 'Retirement age', 'Value at retirement', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', ...(cfg.swp ? ['Withdrawal rate', 'Inflation', 'Return after retiring'] : ['Inflation']), 'Note', ''], list.map(s =>
       `<tr><td>${esc(ddmmyyyy(s.from))}${retireCells(retirementWith(s))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}${cfg.swp ? `<td>${s.wr ?? SWP_DEFAULTS.wr}%<td>${s.inflation ?? SWP_DEFAULTS.inflation}%<td>${s.after ?? SWP_DEFAULTS.after}%` : `<td>${s.inflation ?? AU_INFLATION}%`}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
