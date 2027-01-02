@@ -20,7 +20,7 @@ a{color:inherit}#fSymbol{display:inline-block;position:relative;margin:4px 4px 4
 th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:pointer}button.del{color:var(--down);border-color:var(--down)}
 .key{display:inline-block;width:12px;height:12px;margin:0 6px 0 14px}
 .donut{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.donut svg{width:220px;flex:none;margin:auto}.donuts{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:760px){.donuts{grid-template-columns:minmax(0,1fr)}}.hov [data-i]{cursor:pointer;transition:opacity .12s,transform .12s;transform-origin:100px 100px}.hov.on [data-i]{opacity:.35}.hov.on [data-i].hit{opacity:1}.donut path.hit{transform:scale(1.045)}.donut li.hit{font-weight:700}.donut svg{overflow:visible}.donut svg text{text-anchor:middle;pointer-events:none}.donut svg .big{font-size:20px;font-weight:700}.tip{min-height:3em;margin:8px 0 0;text-align:center}.donut ul{list-style:none;margin:0;padding:0;flex:1 1 180px;min-width:0}.donut li{display:flex;gap:8px;align-items:baseline;overflow-wrap:anywhere}.donut li .key{margin:0;flex:none}.donut li b{display:inline;font-size:inherit;margin-left:auto;white-space:nowrap}
-.spark{width:110px;vertical-align:middle}.num{width:7em}.cards.four{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cards.four .card{margin:0}.cards.four small{display:block}@media (max-width:900px){.cards.four{grid-template-columns:repeat(3,1fr)}}@media (max-width:500px){.cards.four{grid-template-columns:1fr}}tr.retire td{background:#f2c94c;color:#111;font-weight:700}tr.retire .up,tr.retire .down{color:#111}.tag{display:inline-block;margin-left:8px;font-size:.8em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.goalForm,.goalForm>.cards,.strategyForm,.strategyForm>.cards{display:contents}.goalGrid .card{margin:0;box-sizing:border-box}.goalForm label.card{order:1;flex:0 0 210px}.strategyForm label.card{order:4;flex:1 1 165px}.strategyForm label.note{order:2;flex:1 1 260px}.goalGrid::before,.goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}.goalGrid::after{order:5}.strategyForm button{order:6}@media (max-width:600px){.goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
+.spark{width:110px;vertical-align:middle}.num{width:7em}.cards.four{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.cards.four .card{margin:0}.cards.four small{display:block}@media (max-width:900px){.cards.four{grid-template-columns:repeat(2,1fr)}}@media (max-width:500px){.cards.four{grid-template-columns:1fr}}#alertTable td:first-child{white-space:normal;min-width:11em}tr.retire td{background:#f2c94c;color:#111;font-weight:700}tr.retire .up,tr.retire .down{color:#111}.tag{display:inline-block;margin-left:8px;font-size:.8em}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.goalGrid{margin-top:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}.goalForm,.goalForm>.cards,.strategyForm,.strategyForm>.cards{display:contents}.goalGrid .card{margin:0;box-sizing:border-box}.goalForm label.card{order:1;flex:0 0 210px}.strategyForm label.card{order:4;flex:1 1 165px}.strategyForm label.note{order:2;flex:1 1 260px}.goalGrid::before,.goalGrid::after{content:'';flex-basis:100%;margin-top:-12px;order:3}.goalGrid::after{order:5}.strategyForm button{order:6}@media (max-width:600px){.goalGrid .card{flex:1 1 100%!important}}label.card select{display:block;width:100%;margin-top:6px}label.card input{display:block;width:100%;box-sizing:border-box;margin:6px 0 0}#goalTabs{margin-top:0}input.name{width:100%;min-width:9em;box-sizing:border-box;border-color:transparent;background:transparent;font:inherit}input.name:hover,input.name:focus{border-color:var(--line);background:var(--card)}tr.market input.name{font-weight:700}
 </style>
 <header><h2>Cashflow Tracker: Stocks</h2><button type="button" id="signout" hidden>Sign out</button></header>
 <form id="login" hidden><h2>Sign in</h2><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Sign in</button><p id="loginError"></p></form>
@@ -76,6 +76,18 @@ th button{border:0;background:none;padding:0;margin:0;font-weight:700;cursor:poi
 <section id="realised" hidden></section>
 <section id="dividends" hidden></section>
 <section id="rebalance" hidden></section>
+<section id="alerts" hidden>
+<h3>Price against 12-month average</h3>
+<p><button type="button" id="alertRefresh">Refresh</button> <span id="alertStatus" role="status"></span></p>
+<div id="alertTable"></div>
+<h3>Watchlist</h3>
+<form id="watchAsx"><input name="code" placeholder="ASX code, such as VAS" aria-label="ASX code" required> <button>Add ASX</button></form>
+<form id="watchFind"><input name="search" placeholder="Indian fund name" aria-label="Indian fund name" required> <button>Find fund</button> <select id="watchFund" aria-label="Matching funds" hidden></select> <button type="button" id="watchAdd" hidden>Add fund</button> <span id="watchNote" role="status"></span></form>
+<div id="watchList"></div>
+<h3>Telegram</h3>
+<form id="alertSettings"><label>Chat ID <input name="chat" inputmode="numeric" pattern="-?[0-9]*"></label> <label>Alert when below by (%) <input name="levels" value="5, 10, 15, 20" required></label> <button>Save</button> <button type="button" id="alertTest">Send test message</button> <span id="alertNote" role="status"></span></form>
+<p><small>Each price is compared with the average of the daily prices in the 365 days before it. You get one message per level, and a level can alert again once the price recovers 2% above it. Indian funds are checked at 8:00 am and Australian stocks at 12:30 pm, India time. A price below its average can keep falling, so treat an alert as a prompt to look, not a signal to buy.</small></p>
+</section>
 <section id="performance" hidden></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -681,11 +693,10 @@ function fillGoal() {
   g.target = byDate(g.strategies).pop().target || 0;  // retirement is checked against your latest target
   if (cfg.swp) return fillSwp(g, thisYear);
   const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
-  const reach = key => { const hit = g.target > 0 ? rows.find(r => r[key] >= g.target * 12) : null; return hit ? `Age ${hit.age}, in ${hit.year}` : g.target > 0 ? 'Not by age 75' : 'Enter a target'; };
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
   const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target * 12) : null;
-  el('goalResults').innerHTML = `<div class="cards">${card('Portfolio needed for your target', needed)}${card('You can retire', reach('planIncome'))}</div>` +
+  el('goalResults').innerHTML = `<div class="cards four">${retireCards(met, g.target, cash)}${card('Portfolio needed for your target', needed)}</div>` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind'], rows.map(r =>
       `<tr${r === met ? ' class="retire"' : ''}><td>${r.year}${r === met ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.planEnd, cash(r.actual - r.planEnd))}`)) +
     `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is that market value. Otherwise it is last year\'s value + plan added + plan growth. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of that row\'s year, and <b>Ahead or behind</b> compares it with the row\'s value + plan added + plan growth. <b>Plan growth</b> is (last year\'s portfolio value + last year\'s plan added) × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the same amount × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
@@ -705,16 +716,31 @@ function fillSwp(g, thisYear) {
   const affordable = at65 && cash(at65.plan * g.swp.rate / 100 / 12 / Math.pow(1 + g.swp.inflation / 100, at65.year - thisYear));
   const onPlan = outcome();
   const short = onPlan.when.startsWith('Not') && affordable ? `<p>No year is highlighted because your plan does not reach this target. Retiring at 65, it would pay about <b>${affordable} a month</b> in today's money.</p>` : '';
-  // The real rupee amount in the year you retire; if that never happens, what would be needed at 65.
-  const retireRow = rows.find(r => r.planRetires), today_ = g.target > 0 ? cash(g.target * 12 / (g.swp.rate / 100)) : '';
-  const amountCard = retireRow ? `<div class="card">Portfolio at retirement, ${retireRow.year}<b>${cash(retireRow.plan)}</b><small>You need ${cash(retireRow.needed)} that year, which is ${today_} in today's money</small></div>`
-    : g.target > 0 && at65 ? `<div class="card">Portfolio needed at 65, ${at65.year}<b>${cash(at65.needed)}</b><small>${today_} in today's money. Your plan reaches ${cash(at65.plan)}</small></div>` : card('Portfolio needed', '–');
+  const retireRow = rows.find(r => r.planRetires);
+  // In the year you retire, say what the need is worth today too; if that never happens, what 65 would take.
+  const missed = g.target > 0 && at65 ? `At 65, in ${at65.year}, you would need ${cash(at65.needed)} and your plan reaches ${cash(at65.plan)}` : '';
   const [answer, ...detail] = onPlan.lasts.split(', ');
   const lastsCard = `<div class="card">Money lasts to 90<b>${answer}</b><small>${detail.join(', ')}</small></div>`;
-  $('goalResults' + cfg.suffix).innerHTML = `<div class="cards four">${amountCard}${card('You can retire', onPlan.when)}${lastsCard}</div>${short}` +
+  $('goalResults' + cfg.suffix).innerHTML = `<div class="cards four">${retireCards(retireRow, g.target, cash, missed)}${lastsCard}</div>${short}` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Plan added', 'Plan growth', 'Withdrawals', 'Actuals', 'Ahead or behind'], rows.map(r =>
       `<tr${r.planRetires ? ' class="retire"' : ''}><td>${r.year}${r.planRetires ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.drawn ? cash(r.drawn) : '–'}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.planEnd, cash(r.actual - r.planEnd))}`)) +
     `<p><small>All amounts are in ${cfg.ccy} of that year. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is that market value, less last year's withdrawals. Otherwise it is last year's value + plan added + plan growth − withdrawals. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of that row's year, and <b>Ahead or behind</b> compares it with the row's value + plan added + plan growth − withdrawals. <b>Before retirement</b>, growth is (last year's portfolio value + last year's plan added) × (capital growth + dividend yield), with none in the first year. <b>You can retire</b> at the start of the year highlighted in yellow: the first where the portfolio covers that year's income at your withdrawal rate. <b>After that</b> contributions stop, the balance earns your return after retirement, and you withdraw your target monthly income × 12, raised by inflation each year from today. A steady return is assumed, so a crash early in retirement could empty the money sooner. Tax is not included. These are estimates, not promises.</small></p>`;
+}
+// The three retirement headlines, shown on both goal tabs. "row" is the first year you can retire.
+function retireCards(row, target, cash, missed = '') {
+  const none = target > 0 ? 'Not by age 75' : 'Enter a target';
+  return card('Retirement year', row ? row.year : none) + card('Retirement age', row ? row.age : '–') +
+    `<div class="card">Portfolio value at retirement<b>${row ? cash(row.plan) : '–'}</b><small>${row ? (row.needed ? `You need ${cash(row.needed)} that year` : '') : missed}</small></div>`;
+}
+// The retirement row your plan gave once this strategy was in place, using the strategies saved up to its date.
+function retirementWith(s) {
+  const strategies = myGoal.strategies.filter(x => x.from <= s.from), first = +myGoal.first || 0;
+  if (first < 1990 || first > 2100 || !myGoal.dob) return null;
+  const thisYear = +(view?.today || today()).slice(0, 4), target = s.target || 0;
+  const g = { ...myGoal, first, strategies, target }, d = { ...SWP_DEFAULTS, ...s };
+  if (cfg.swp) g.swp = { target, rate: d.wr || SWP_DEFAULTS.wr, inflation: d.inflation, after: d.after, now: thisYear };
+  const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
+  return rows.find(r => cfg.swp ? r.planRetires : target > 0 && r.planIncome >= target * 12) || { missed: target > 0 };
 }
 function showHistory() {
   // The starting year and starting value are only asked for until your first strategy is saved.
@@ -723,9 +749,10 @@ function showHistory() {
     if (box) box.style.display = myGoal.strategies.length && myGoal.first ? 'none' : '';
   }
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
+  const retireCells = r => r?.year ? `<td>${r.year}<td>${r.age}<td>${cash(r.plan)}` : `<td>${r?.missed ? 'Not by age 75' : '–'}<td>–<td>–`;
   el('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
-    table(['From', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', ...(cfg.swp ? ['Withdrawal rate', 'Inflation', 'Return after retiring'] : []), 'Note', ''], list.map(s =>
-      `<tr><td>${esc(ddmmyyyy(s.from))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}${cfg.swp ? `<td>${s.wr ?? SWP_DEFAULTS.wr}%<td>${s.inflation ?? SWP_DEFAULTS.inflation}%<td>${s.after ?? SWP_DEFAULTS.after}%` : ''}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
+    table(['From', 'Retirement year', 'Retirement age', 'Value at retirement', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', ...(cfg.swp ? ['Withdrawal rate', 'Inflation', 'Return after retiring'] : []), 'Note', ''], list.map(s =>
+      `<tr><td>${esc(ddmmyyyy(s.from))}${retireCells(retirementWith(s))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}${cfg.swp ? `<td>${s.wr ?? SWP_DEFAULTS.wr}%<td>${s.inflation ?? SWP_DEFAULTS.inflation}%<td>${s.after ?? SWP_DEFAULTS.after}%` : ''}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
 }
 // A new strategy starts from the latest one, so you only change what is different.
 function showStrategyForm() {
@@ -764,6 +791,7 @@ el('goalForm').oninput = e => {
   myGoal = { ...myGoal, [key]: isMoney ? plainNumber(e.target.value) : e.target.value };
   saveGoal();
   fillGoal();
+  if (key === 'dob') showHistory();
 };
 el('goalForm').onchange = e => { if (e.target.dataset.goalfield === 'first' && !myGoal.strategies.length) showStrategyForm(); };
 const readStrategy = () => {
@@ -938,14 +966,14 @@ async function insert(rows, form) {
   if (error) return alert('Not saved: ' + error.message);
   form.reset(); historyKey = ''; load();
 }
-const TABS = { dashboard: 'Dashboard', goals: 'Goals', allocations: 'Allocations', performance: 'Monthly performance', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing' };
+const TABS = { dashboard: 'Dashboard', goals: 'Goals', allocations: 'Allocations', performance: 'Monthly performance', holdings: 'Holdings', log: 'Trade log', realised: 'Realised gains', dividends: 'Dividends', rebalance: 'Rebalancing', alerts: 'Alerts' };
 function tab(id) {
   for (const k of Object.keys(TABS)) $(k).hidden = k !== id;
   $('headline').hidden = id !== 'dashboard';
   for (const b of $('tabs').children || []) b.setAttribute('aria-pressed', b.dataset.tab === id);
 }
 $('tabs').innerHTML = Object.entries(TABS).map(([id, name], i) => `<button type="button" data-tab="${id}" aria-pressed="${!i}">${name}</button>`).join('');
-$('tabs').onclick = e => { const id = e.target.dataset.tab; if (id) { save('tab', id); tab(id); } };
+$('tabs').onclick = e => { const id = e.target.dataset.tab; if (id) { save('tab', id); tab(id); if (id === 'alerts') openAlerts(); } };
 tab(Object.hasOwn(TABS, saved('tab', '')) ? saved('tab', '') : 'dashboard');  // reopen where you left off
 let myFunds = [];
 function showMyFunds() {
@@ -1106,10 +1134,95 @@ $('performance').onchange = e => {
   if (!/^[A-Z0-9]{1,10}$/.test(code)) return alert('Enter an ASX code, such as VAS.');
   save('benchmark', code); e.target.blur(); load();
 };
+// ---------- Price alerts ----------
+let watch = [], alertsOpened = false;
+async function callAlerts(body) {
+  const { data, error } = await db.functions.invoke('alerts', { body });
+  if (!error) return data;
+  const detail = await error.context?.json?.().catch(() => null);
+  throw new Error(detail?.error || error.message);
+}
+function showWatch() {
+  $('watchList').innerHTML = table(['Symbol', 'Name', ''], watch.map(w => `<tr><td>${esc(w.symbol)}<td>${esc(w.name)}<td><button type="button" class="del" data-unwatch="${esc(w.symbol)}">Remove</button>`));
+}
+async function showPrices() {
+  $('alertStatus').textContent = 'Checking prices…';
+  try {
+    const { rows } = await callAlerts({ action: 'view' });
+    rows.sort((a, b) => (a.change ?? Infinity) - (b.change ?? Infinity));
+    const money2 = (r, n) => (/^\d{6}$/.test(r.symbol) ? '₹' : '$') + num(n);
+    $('alertTable').innerHTML = table(['Name', 'Held or watching', 'Price', 'Price date', '12-month average', 'Against average', 'Alert level'], rows.map(r =>
+      `<tr><td>${/^\d{6}$/.test(r.symbol) ? esc(r.name) : esc(r.symbol)}<td>${r.held ? 'Held' : 'Watching'}<td>${r.price ? money2(r, r.price) : '–'}<td>${r.asAt ? r.asAt.split('-').reverse().join('/') : '–'}<td>${r.average ? money2(r, r.average) : '–'}<td>${r.change == null ? esc(r.note) : signed(r.change, (r.change > 0 ? '+' : '') + r.change.toFixed(1) + '%')}<td>${r.level ? r.level + '% below' : '–'}`));
+    $('alertStatus').textContent = '';
+  } catch (e) { $('alertStatus').textContent = 'Could not check prices: ' + e.message + '. Check that the alerts function and SQL are set up in Supabase.'; }
+}
+async function openAlerts(again) {
+  if (alertsOpened && !again) return;
+  alertsOpened = true;
+  const [list, settings] = await Promise.all([db.from('watchlist').select('symbol,name').order('symbol'), db.from('alert_settings').select('chat_id,levels')]);
+  if (list.error || settings.error) {
+    alertsOpened = false;
+    return $('alertStatus').textContent = 'Could not load alerts: ' + (list.error || settings.error).message + '. Run alerts-setup.sql in Supabase.';
+  }
+  watch = list.data; showWatch();
+  const own = settings.data[0];
+  if (own) { $('alertSettings').elements.chat.value = own.chat_id; $('alertSettings').elements.levels.value = own.levels.join(', '); }
+  showPrices();
+}
+async function addWatch(symbol, name) {
+  const { error } = await db.from('watchlist').upsert({ symbol, name });
+  if (error) return alert('Not added: ' + error.message);
+  openAlerts(true);
+}
+$('alertRefresh').onclick = () => openAlerts(true);
+$('watchAsx').onsubmit = e => {
+  e.preventDefault();
+  const code = e.target.elements.code.value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{2,6}$/.test(code) || /^\d{6}$/.test(code)) return alert('Enter an ASX code, such as VAS.');
+  e.target.reset(); addWatch(code, '');
+};
+$('watchFind').onsubmit = async e => {
+  e.preventDefault();
+  const search = e.target.elements.search.value.trim();
+  $('watchFund').hidden = $('watchAdd').hidden = true;
+  if (search.length < 3) return $('watchNote').textContent = 'Type at least 3 letters.';
+  $('watchNote').textContent = 'Searching…';
+  const { data, error } = await db.functions.invoke('prices', { body: { search } });
+  if (error || !data.funds?.length) return $('watchNote').textContent = error ? 'Search failed.' : 'No funds found. Try fewer words.';
+  $('watchFund').innerHTML = '<option value="">Choose a fund</option>' + data.funds.map(x => `<option value="${esc(x.schemeCode)}">${esc(x.schemeName)}</option>`).join('');
+  $('watchFund').hidden = false; $('watchNote').textContent = '';
+};
+$('watchFund').onchange = () => { $('watchAdd').hidden = !$('watchFund').value; };
+$('watchAdd').onclick = () => {
+  const code = $('watchFund').value, name = $('watchFund').selectedOptions[0].textContent;
+  $('watchFund').hidden = $('watchAdd').hidden = true; $('watchFind').reset();
+  addWatch(code, name);
+};
+$('watchList').onclick = async e => {
+  const symbol = e.target.dataset.unwatch;
+  if (!symbol) return;
+  const { error } = await db.from('watchlist').delete().eq('symbol', symbol);
+  if (error) return alert('Not removed: ' + error.message);
+  openAlerts(true);
+};
+$('alertSettings').onsubmit = async e => {
+  e.preventDefault();
+  const chat = e.target.elements.chat.value.trim();
+  const levels = [...new Set(e.target.elements.levels.value.split(/[ ,%]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
+  if (!levels.length || !levels.every(l => l > 0 && l < 100)) return alert('Enter levels as numbers, such as 5, 10, 15, 20.');
+  const { error } = await db.from('alert_settings').upsert({ chat_id: chat, levels });
+  $('alertNote').textContent = error ? 'Not saved: ' + error.message : 'Saved.';
+  if (!error) showPrices();
+};
+$('alertTest').onclick = async () => {
+  $('alertNote').textContent = 'Sending…';
+  try { await callAlerts({ action: 'test' }); $('alertNote').textContent = 'Sent. Check Telegram.'; }
+  catch (e) { $('alertNote').textContent = 'Not sent: ' + e.message; }
+};
 let timer;
 function show(session) {
   $('login').hidden = !!session; $('app').hidden = !session; $('signout').hidden = !session;
-  if (session && !timer) { myFunds = session.user?.user_metadata?.funds || []; const meta = session.user?.user_metadata; inGoal.load(meta, auGoal.load(meta)); showMyFunds(); load(); timer = setInterval(load, 60000); }
+  if (session && !timer) { myFunds = session.user?.user_metadata?.funds || []; const meta = session.user?.user_metadata; inGoal.load(meta, auGoal.load(meta)); showMyFunds(); load(); if (saved('tab', '') === 'alerts') openAlerts(); timer = setInterval(load, 60000); }
 }
 $('login').onsubmit = async e => {
   e.preventDefault();
