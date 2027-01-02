@@ -609,30 +609,44 @@ function split(plan) {
 }
 const dollars = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'AUD', currencyDisplay: 'narrowSymbol' });
 const rupees = n => n.toLocaleString('en-AU', { style: 'currency', currency: 'INR', currencyDisplay: 'narrowSymbol' });
+const twoPlaces = n => Math.round(n * 100) / 100;
 function fillAllocations() {
-  const a = split(saved('allocation', {})), out = {}, notes = [];
+  const a = split(saved('allocation', {})), out = {}, notes = [], ofTotal = {};
+  let sumOfTotal = 0;
   const full = n => Math.abs(n - 100) < .01;
-  if (!full(a.pct)) notes.push(`The categories add to ${num(a.pct, 0)}%, not 100%.`);
+  if (!full(a.pct)) notes.push(`The categories add to ${twoPlaces(a.pct)}%, not 100%.`);
   for (const m of a.markets) {
-    if (m.pct && m.parts.length && !full(m.partsPct)) notes.push(`The ${m.name || 'unnamed'} split adds to ${num(m.partsPct, 0)}%, not 100%.`);
-    for (const x of m.parts) out[x.key + ':total'] = num(m.pct * x.pct / 100, 2) + '%';
+    if (m.pct && m.parts.length && !full(m.partsPct)) notes.push(`The ${m.name || 'unnamed'} split adds to ${twoPlaces(m.partsPct)}%, not 100%.`);
+    for (const x of m.parts) ofTotal[x.key] = m.pct * x.pct / 100;
+    out[m.key + ':total'] = num(m.parts.length ? m.pct * m.partsPct / 100 : m.pct, 2) + '%';
+    sumOfTotal += m.parts.length ? m.pct * m.partsPct / 100 : m.pct;
     for (const x of [m, ...m.parts]) { out[x.key] = dollars(x.value); out[x.key + ':inr'] = view ? rupees(x.value / view.rate) : '–'; }
   }
   out.pct = num(a.pct, 0) + '%'; out.total = dollars(a.value);
+  out.pctTotal = num(sumOfTotal, 2) + '%';
   for (const el of $('allocations').querySelectorAll?.('[data-out]') || []) el.textContent = out[el.dataset.out];
+  // Update the percentage boxes, leaving alone the one being typed in.
+  const shares = Object.fromEntries(a.markets.flatMap(m => [m, ...m.parts]).map(x => [x.key, x.pct]));
+  for (const el of $('allocations').querySelectorAll?.('[data-share], [data-oftotal]') || []) {
+    if (el === document.activeElement) continue;
+    const { share, oftotal } = el.dataset;
+    el.value = twoPlaces(share ? shares[share] : ofTotal[oftotal]);
+    // A fund cannot have a share of a category that gets nothing.
+    if (oftotal) el.disabled = !shares[oftotal.split('.')[0]];
+  }
   const note = $('allocations').querySelector?.('#allocationNote');
   if (note) note.textContent = notes.join(' ');
 }
 function showAllocations() {
   if (!busy('allocations')) {
     const a = split(saved('allocation', {}));
-    const row = (x, type, drop) => `<tr class="${type}"><td><input class="name" data-name="${esc(x.key)}" value="${esc(x.name)}" maxlength="120" autocomplete="off" aria-label="${type === 'market' ? 'Category' : 'Sub-category'} name"><td><input class="short" type="number" min="0" max="100" step="any" data-share="${esc(x.key)}" value="${x.pct}" aria-label="Allocation % for ${esc(x.name)}">%<td${type === 'part' ? ` data-out="${esc(x.key)}:total"` : ''}><td data-out="${esc(x.key)}"><td data-out="${esc(x.key)}:inr"><td><button type="button" class="del" data-drop="${esc(drop)}" aria-label="Remove ${esc(x.name)}">Remove</button>`;
+    const row = (x, type, drop) => `<tr class="${type}"><td><input class="name" data-name="${esc(x.key)}" value="${esc(x.name)}" maxlength="120" autocomplete="off" aria-label="${type === 'market' ? 'Category' : 'Sub-category'} name"><td><input class="short" type="number" min="0" max="100" step="any" data-share="${esc(x.key)}" value="${twoPlaces(x.pct)}" aria-label="Allocation % for ${esc(x.name)}">%${type === 'part' ? `<td><input class="short" type="number" min="0" max="100" step="any" data-oftotal="${esc(x.key)}" aria-label="% of total for ${esc(x.name)}">%` : `<td data-out="${esc(x.key)}:total">`}<td data-out="${esc(x.key)}"><td data-out="${esc(x.key)}:inr"><td><button type="button" class="del" data-drop="${esc(drop)}" aria-label="Remove ${esc(x.name)}">Remove</button>`;
     const adder = (id, placeholder, label, type) => `<tr class="${type}"><td colspan="6"><form data-add="${esc(id)}"><input name="label" placeholder="${placeholder}" autocomplete="off" maxlength="120" required aria-label="${placeholder}"><button>${label}</button></form>`;
     $('allocations').innerHTML = `<p><label>Amount to invest (AUD) <input type="number" min="0" step="any" id="allocationAmount" value="${a.amount}"></label></p>` +
       table(['Category', 'Allocation %', '% of total', 'Amount (AUD)', 'In rupees', ''],
         [...a.markets.map(m => row(m, 'market', m.key) + m.parts.map(x => row(x, 'part', x.key)).join('') + adder(m.id, 'Sub-category name', 'Add', 'part')), adder('', 'Category name', 'Add new category', 'market')],
-        '<tr><td>Total<td data-out="pct"><td><td data-out="total"><td><td>') +
-      '<p class="down" id="allocationNote" aria-live="polite"></p><p><small>Click a name to change it. The category rows split the amount; the rows under each split that category. % of total is each fund’s share of the whole amount. Changes are saved in this browser only. Rupee amounts use the latest exchange rate.</small></p>';
+        '<tr><td>Total<td data-out="pct"><td data-out="pctTotal"><td data-out="total"><td><td>') +
+      '<p class="down" id="allocationNote" aria-live="polite"></p><p><small>Click a name to change it. The category rows split the amount; the rows under each split that category. % of total is each fund’s share of the whole amount. On a fund row you can type either percentage and the other follows. Changes are saved in this browser only. Rupee amounts use the latest exchange rate.</small></p>';
   }
   fillAllocations();
 }
@@ -1162,8 +1176,13 @@ function setField(key, field, value) {
   });
 }
 $('allocations').oninput = e => {
-  const { share, name } = e.target.dataset, number = Math.max(0, +e.target.value || 0);
+  const { share, name, oftotal } = e.target.dataset, number = Math.max(0, +e.target.value || 0);
   if (share) setField(share, 'share', number);
+  else if (oftotal) {
+    const category = split(saved('allocation', {})).markets.find(m => m.id === oftotal.split('.')[0]);
+    if (!category?.pct) return;
+    setField(oftotal, 'share', Math.round(number / category.pct * 1e10) / 1e8);
+  }
   else if (name) setField(name, 'name', e.target.value);
   else if (e.target.id === 'allocationAmount') save('allocation', { ...saved('allocation', {}), amount: number });
   else return;  // the boxes for adding a new line change nothing until you press the button
