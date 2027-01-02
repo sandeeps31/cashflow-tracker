@@ -646,6 +646,14 @@ function projectGoal(g, actuals) {
 const plainNumber = text => String(text ?? '').replace(/[^0-9.]/g, '');
 // Starting figures for a systematic withdrawal plan.
 const SWP_DEFAULTS = { wr: 3.5, inflation: 6, after: 9 };
+const AU_INFLATION = 3;
+// Australian goals: the first year dividends cover the target income, raised from today's money by inflation.
+function dividendRow(rows, strategy, target, thisYear) {
+  if (!(target > 0)) return null;
+  const cost = year => target * 12 * Math.pow(1 + (strategy.inflation ?? AU_INFLATION) / 100, year - thisYear);
+  const row = rows.find(r => r.planIncome >= cost(r.year));
+  return row ? { ...row, needed: strategy.yield > 0 ? cost(row.year) / (strategy.yield / 100) : null } : null;
+}
 // One goals page. The Australian and Indian tabs each get their own, with their own figures and history.
 function makeGoal(cfg) {
 const el = id => $(id + cfg.suffix);
@@ -695,11 +703,11 @@ function fillGoal() {
   const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
   const latest = byDate(g.strategies).pop();
   const needed = g.target > 0 && latest.yield > 0 ? cash(g.target * 12 / (latest.yield / 100)) : '–';
-  const met = g.target > 0 ? rows.find(r => r.planIncome >= g.target * 12) : null;
-  el('goalResults').innerHTML = `<div class="cards four">${retireCards(met, g.target, cash)}${card('Portfolio needed for your target', needed)}</div>` +
+  const met = dividendRow(rows, latest, g.target, thisYear);
+  el('goalResults').innerHTML = `<div class="cards four">${retireCards(met, g.target, cash)}${card("Portfolio needed, in today's money", needed)}</div>` +
     table(['Year', 'Year no.', 'Age', 'Portfolio value', 'Dividends', 'Plan added', 'Plan growth', 'Actuals', 'Ahead or behind'], rows.map(r =>
-      `<tr${r === met ? ' class="retire"' : ''}><td>${r.year}${r === met ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.planEnd, cash(r.actual - r.planEnd))}`)) +
-    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is that market value. Otherwise it is last year\'s value + plan added + plan growth. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of that row\'s year, and <b>Ahead or behind</b> compares it with the row\'s value + plan added + plan growth. <b>Plan growth</b> is (last year\'s portfolio value + last year\'s plan added) × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the same amount × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income. Contributions less fees are added each year and dividends are reinvested. Not adjusted for inflation or tax. These are estimates, not promises.</small></p>`;
+      `<tr${r.year === met?.year ? ' class="retire"' : ''}><td>${r.year}${r.year === met?.year ? '<span class="tag">Retire</span>' : ''}<td>${r.n}<td>${r.age}<td>${cash(r.plan)}<td>${cash(r.planIncome)}<td>${cash(r.added)}<td>${cash(r.growth)}<td>${r.actual == null ? '–' : cash(r.actual)}<td>${r.actual == null ? '–' : signed(r.actual - r.planEnd, cash(r.actual - r.planEnd))}`)) +
+    `<p><small>All amounts are in ${cfg.ccy}. <b>Portfolio value</b> is what you start the year with. Where you have holdings at 31 December of the year before, it is that market value. Otherwise it is last year\'s value + plan added + plan growth. <b>Actuals</b> are your ${cfg.holdings} holdings at 31 December of that row\'s year, and <b>Ahead or behind</b> compares it with the row\'s value + plan added + plan growth. <b>Plan growth</b> is (last year\'s portfolio value + last year\'s plan added) × (capital growth + dividend yield), with none in the first year. <b>Dividends</b> are the same amount × dividend yield, and are already part of plan growth, so the first year has none. The highlighted year is the first where they reach 12 times your latest target monthly income, raised by inflation each year from today. Contributions less fees are added each year and dividends are reinvested. Tax is not included. These are estimates, not promises.</small></p>`;
 }
 // Retirement paid for by selling units: when you can start, and whether the money reaches age 90.
 function fillSwp(g, thisYear) {
@@ -740,7 +748,7 @@ function retirementWith(s) {
   const g = { ...myGoal, first, strategies, target }, d = { ...SWP_DEFAULTS, ...s };
   if (cfg.swp) g.swp = { target, rate: d.wr || SWP_DEFAULTS.wr, inflation: d.inflation, after: d.after, now: thisYear };
   const rows = projectGoal(g, yearActuals(cfg.ccy, thisYear));
-  return rows.find(r => cfg.swp ? r.planRetires : target > 0 && r.planIncome >= target * 12) || { missed: target > 0 };
+  return (cfg.swp ? rows.find(r => r.planRetires) : dividendRow(rows, s, target, thisYear)) || { missed: target > 0 };
 }
 function showHistory() {
   // The starting year and starting value are only asked for until your first strategy is saved.
@@ -751,8 +759,8 @@ function showHistory() {
   const list = [...myGoal.strategies].sort((x, y) => y.from.localeCompare(x.from));
   const retireCells = r => r?.year ? `<td>${r.year}<td>${r.age}<td>${cash(r.plan)}` : `<td>${r?.missed ? 'Not by age 75' : '–'}<td>–<td>–`;
   el('goalHistory').innerHTML = !list.length ? '<p>No strategy saved yet.</p>' :
-    table(['From', 'Retirement year', 'Retirement age', 'Value at retirement', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', ...(cfg.swp ? ['Withdrawal rate', 'Inflation', 'Return after retiring'] : []), 'Note', ''], list.map(s =>
-      `<tr><td>${esc(ddmmyyyy(s.from))}${retireCells(retirementWith(s))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}${cfg.swp ? `<td>${s.wr ?? SWP_DEFAULTS.wr}%<td>${s.inflation ?? SWP_DEFAULTS.inflation}%<td>${s.after ?? SWP_DEFAULTS.after}%` : ''}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
+    table(['From', 'Retirement year', 'Retirement age', 'Value at retirement', 'Contribution a month', 'Fees', 'Capital growth', 'Dividend yield', 'Target monthly income', ...(cfg.swp ? ['Withdrawal rate', 'Inflation', 'Return after retiring'] : ['Inflation']), 'Note', ''], list.map(s =>
+      `<tr><td>${esc(ddmmyyyy(s.from))}${retireCells(retirementWith(s))}<td>${cash(s.contribution)}<td>${s.feeType === 'pct' ? s.fee + '%' : moneyText(s.fee) || cfg.sign + '0'}<td>${s.growth}%<td>${s.yield}%<td>${s.target ? cash(s.target) : '–'}${cfg.swp ? `<td>${s.wr ?? SWP_DEFAULTS.wr}%<td>${s.inflation ?? SWP_DEFAULTS.inflation}%<td>${s.after ?? SWP_DEFAULTS.after}%` : `<td>${s.inflation ?? AU_INFLATION}%`}<td>${esc(s.note || '')}<td><button type="button" data-unplan="${esc(s.from)}">Remove</button>`));
 }
 // A new strategy starts from the latest one, so you only change what is different.
 function showStrategyForm() {
@@ -765,9 +773,9 @@ function showStrategyForm() {
     `<label class="card">Monthly contribution${money('contribution', s.contribution || '', true, true)}</label>` +
     `<label class="card">Monthly fees (${cfg.sign}, or % of contribution)${money('fee', s.fee || '', s.feeType !== 'pct')}<select name="feeType" aria-label="Fee type"><option value="amount">${cfg.sign}</option><option value="pct"${s.feeType === 'pct' ? ' selected' : ''}>%</option></select></label>` +
     num('growth', 'Capital growth (% a year)', s.growth) + num('yield', 'Dividend yield (% a year)', s.yield) +
-    `<label class="card">Target monthly income${cfg.swp ? " (today's money)" : ''}${money('target', s.target || '')}</label>` +
+    `<label class="card">Target monthly income (today's money)${money('target', s.target || '')}</label>` +
     (cfg.swp ? num('wr', 'Withdrawal rate (% a year)', s.wr ?? SWP_DEFAULTS.wr) + num('inflation', 'Inflation (% a year)', s.inflation ?? SWP_DEFAULTS.inflation) +
-      num('after', 'Return after retiring (% a year)', s.after ?? SWP_DEFAULTS.after) : '') +
+      num('after', 'Return after retiring (% a year)', s.after ?? SWP_DEFAULTS.after) : num('inflation', 'Inflation (% a year)', s.inflation ?? AU_INFLATION)) +
     '<label class="card note">Note (optional)<input type="text" name="note" placeholder="Why it changed"></label></div><button type="submit">Save strategy</button> <button type="button" data-undo>Undo changes</button>';
 }
 function showGoals() {
@@ -797,7 +805,7 @@ el('goalForm').onchange = e => { if (e.target.dataset.goalfield === 'first' && !
 const readStrategy = () => {
   const f = Object.fromEntries(new FormData(el('strategyForm')));
   return { from: f.from, contribution: +plainNumber(f.contribution) || 0, fee: +plainNumber(f.fee) || 0, feeType: f.feeType, growth: +f.growth || 0, yield: +f.yield || 0, target: +plainNumber(f.target) || 0, note: f.note.trim(),
-    ...(cfg.swp ? { wr: +f.wr || SWP_DEFAULTS.wr, inflation: +f.inflation || 0, after: +f.after || 0 } : {}) };
+    inflation: +f.inflation || 0, ...(cfg.swp ? { wr: +f.wr || SWP_DEFAULTS.wr, after: +f.after || 0 } : {}) };
 };
 // Typing only previews; nothing is kept until Save strategy.
 const previewStrategy = () => { const entry = readStrategy(); draft = entry.from ? entry : null; fillGoal(); };
@@ -849,7 +857,7 @@ const blend = (rows) => {
 // Approximate long-term yearly averages, before tax and inflation.
 const auGoal = makeGoal({
   key: 'goalAu', suffix: '', ccy: 'AUD', locale: 'en-AU', sign: '$', holdings: 'Australian',
-  note: "Approximate yearly averages in AUD, before tax, fees and inflation. Australian: S&amp;P/ASX 200 over about 25 years. International: about 30 years of total return, split using today's dividend yield, so the split is an estimate. The past does not predict the future, and you may prefer lower figures.",
+  note: "Inflation: Australian consumer prices averaged about 2.7% a year from 2000 to 2025, and the Reserve Bank aims for 2–3%. Approximate yearly averages in AUD, before tax, fees and inflation. Australian: S&amp;P/ASX 200 over about 25 years. International: about 30 years of total return, split using today's dividend yield, so the split is an estimate. The past does not predict the future, and you may prefer lower figures.",
   recommended() {
     const au = { growth: 3.9, yield: 4.4 }, intl = { growth: 7.0, yield: 1.6 }, parts = allocationParts('au');
     const share = name => +(parts.find(p => String(p[1]).trim().toUpperCase() === name)?.[2]) || 0;
